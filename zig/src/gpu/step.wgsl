@@ -147,11 +147,6 @@ fn inside(sh: Shape, p: vec2f, pad: f32) -> bool {
   let dt_adj = u.dt * 60.0;
   v.y += u.gravity * u.dt;
   if (length(v) > 1e-6) { v *= max(0.0, 1.0 - u.drag * dt_adj); }
-  if (u.audio > 0.0) {
-    let pos = p / max(vec2f(u.w, u.h), vec2f(1.0));
-    let flow = vec2f(sin(pos.y * 6.28318530718), -sin(pos.x * 6.28318530718)) * 2.0;
-    v += (flow - v) * (1.0 - exp(-u.audio * u.dt * 3.0));
-  }
   var q = p + v * dt_adj;
   let r = me.radius;
   let e = u.elasticity;

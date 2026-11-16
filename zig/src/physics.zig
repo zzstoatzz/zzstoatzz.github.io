@@ -126,7 +126,6 @@ palette: [256][3]f64 = @splat(.{ 0, 0, 0 }),
 
 settings: Settings = .{},
 mouse: Mouse = .{},
-audio: f64 = 0,
 /// species[a][b]: how color a feels color b, in [-1, 1] (> 0 pulls). not
 /// symmetric, so one color can chase another that runs from it.
 species: [max_species][max_species]f32 = @splat(@splat(0)),
@@ -748,13 +747,6 @@ fn updateParticle(p: *Physics, i: usize) void {
         const f = 1.0 - (s.drag * dt_adj);
         p.vx[i] *= jsMax0(f);
         p.vy[i] *= jsMax0(f);
-    }
-    if (p.audio > 0) {
-        const x = p.x[i] / @max(s.width, 1);
-        const y = p.y[i] / @max(s.height, 1);
-        const blend = 1 - @exp(-p.audio * dt * 3);
-        p.vx[i] += (@sin(y * 6.28318530718) * 2 - p.vx[i]) * blend;
-        p.vy[i] += (-@sin(x * 6.28318530718) * 2 - p.vy[i]) * blend;
     }
     p.x[i] += p.vx[i] * dt_adj;
     p.y[i] += p.vy[i] * dt_adj;

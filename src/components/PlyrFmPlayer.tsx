@@ -1,7 +1,4 @@
-import { useState, useEffect, useRef, useCallback, useSyncExternalStore } from 'react';
-
-import { audioEnabled, subscribeAudio } from "../particles/audio";
-import { ANALYSIS_ORIGIN, observeAudio } from "../utils/observeAudio";
+import { useState, useEffect, useRef, useCallback } from 'react';
 
 interface SearchResult {
     id: string | number;
@@ -35,10 +32,6 @@ function embedUrlFor(result: SearchResult): string {
 }
 
 export default function PlyrFmPlayer() {
-    const reactive = useSyncExternalStore(subscribeAudio, audioEnabled, () => false);
-    const [analysisRequested, setAnalysisRequested] = useState(false);
-    const [audioStatus, setAudioStatus] = useState('play a track to move the particles');
-    const frameRef = useRef<HTMLIFrameElement>(null);
     const [isMinimized, setIsMinimized] = useState(true);
     const [hasOpened, setHasOpened] = useState(false);
     const [embedUrl, setEmbedUrl] = useState(DEFAULT_EMBED_URL);
@@ -47,21 +40,6 @@ export default function PlyrFmPlayer() {
     const [showResults, setShowResults] = useState(false);
     const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const resultsRef = useRef<HTMLDivElement>(null);
-
-    useEffect(() => {
-        if (reactive) setAnalysisRequested(true);
-    }, [reactive]);
-
-    const frameUrl = new URL(embedUrl);
-    if (analysisRequested) {
-        frameUrl.host = new URL(ANALYSIS_ORIGIN).host;
-        frameUrl.searchParams.set('analysis', 'live');
-    }
-    const src = frameUrl.toString();
-    useEffect(() => {
-        if (!reactive || !analysisRequested || !hasOpened || !frameRef.current) return;
-        return observeAudio(frameRef.current, setAudioStatus);
-    }, [reactive, analysisRequested, hasOpened, src]);
 
     const search = useCallback(async (q: string) => {
         if (!q.trim()) {
@@ -216,8 +194,6 @@ export default function PlyrFmPlayer() {
                         </div>
                     </div>
 
-                    {reactive && <p className="px-3 pb-2 text-xs text-white/60" role="status">{audioStatus}</p>}
-
                     {/* results + iframe row.
                         - no results: iframe fills the area.
                         - results, desktop: results column on the left, iframe on the right.
@@ -251,8 +227,7 @@ export default function PlyrFmPlayer() {
                             {hasOpened && (
                                 <iframe
                                     title="plyr.fm player"
-                                    ref={frameRef}
-                                    src={src}
+                                    src={embedUrl}
                                     width="100%"
                                     height="100%"
                                     allow="autoplay"

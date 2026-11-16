@@ -85,10 +85,6 @@ export fn setSettings(
     };
 }
 
-export fn setAudio(level: f64) void {
-    p.audio = if (std.math.isFinite(level)) std.math.clamp(level, 0, 1) else 0;
-}
-
 export fn setMouse(
     active: bool,
     x: f64,

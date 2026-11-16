@@ -12,7 +12,6 @@ import { COLOR_MODES } from "./config";
 // zig/src/wasm.zig. Pointers are byte offsets into memory; bools come back as 0/1.
 export interface PhysicsExports {
 	memory: WebAssembly.Memory;
-	setAudio(level: number): void;
 	setCount(n: number): number;
 	xPtr(): number;
 	yPtr(): number;
@@ -203,7 +202,6 @@ export class WasmPhysics {
 	configure(ps: ParticleSystem, now = performance.now()) {
 		const w = this.w;
 		const s = ps.settings;
-		w.setAudio(ps.audioLevel);
 		w.setSettings(
 			s.INTERACTION_RADIUS,
 			s.ATTRACT,

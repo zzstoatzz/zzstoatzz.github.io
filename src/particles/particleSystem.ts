@@ -5,7 +5,6 @@
 //
 // Either way, once the crowd settles (zig decides) the frame loop stops and
 // the last frame stays on screen until a touch, a resize or a settings change.
-import { audioEnvelope, enableAudio } from "./audio";
 import type { Settings } from "./config";
 import { PARTICLE_COLORS, SPECIES_SEEDS } from "./config";
 import { spawnParticle, applyParticleSettings, randomColor } from "./particle";
@@ -40,7 +39,6 @@ export class ParticleSystem {
 	store = new ParticleStore();
 	// set by applySettings, which first runs while the settings load
 	settings!: Settings;
-	audioLevel = 0;
 	mouseX = 0;
 	mouseY = 0;
 	isMouseDown = false;
@@ -468,7 +466,6 @@ export class ParticleSystem {
 
 	private applySettings(settings: Settings) {
 		this.settings = { ...settings };
-		enableAudio(settings.AUDIO_REACTIVE);
 		this.wake();
 
 		const serialized = settings.SHAPES || "";
@@ -555,7 +552,6 @@ export class ParticleSystem {
 
 		this.settings = this.settingsManager.getAllSettings();
 
-		this.audioLevel = this.settings.AUDIO_REACTIVE && !document.hidden ? audioEnvelope.sample(performance.now(), deltaTime) : 0;
 		let drewEffects: boolean;
 		if (this.gpu && this.wasmPhysics) {
 			// --- WebGPU path: zig packs the frame, the gpu steps and draws ---
@@ -603,7 +599,7 @@ export class ParticleSystem {
 		// at rest with nothing animating on top, the last frame stays on screen
 		// and the loop stops until wake()
 		const ed = this.shapeEditor;
-		const still = this.audioLevel === 0 && this.resting && !drewEffects && !this.isMouseDown && !ed.active && ed.preview === null && ed.selected === null;
+		const still = this.resting && !drewEffects && !this.isMouseDown && !ed.active && ed.preview === null && ed.selected === null;
 		if (still) return;
 		this.resting = false;
 		this.animationFrameId = requestAnimationFrame((t) => this.animate(t));
