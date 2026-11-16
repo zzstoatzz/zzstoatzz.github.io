@@ -52,10 +52,12 @@ pub const Uniforms = extern struct {
     recolor: u32 = 0,
     sp_force: f32 = 0,
     dye_rate: f32 = 0,
+    audio: f32 = 0,
+    padding: [3]f32 = .{ 0, 0, 0 },
 };
 
 comptime {
-    std.debug.assert(@sizeOf(Uniforms) == 160);
+    std.debug.assert(@sizeOf(Uniforms) == 176);
 }
 
 /// connection lines drawn per frame, the same budget as the webgl renderer
@@ -205,6 +207,7 @@ pub fn pack(g: *Gpu, p: *const Physics, dt_ms: f64) void {
         .recolor = @intFromBool(g.recolor),
         .sp_force = @floatCast(s.species_force),
         .dye_rate = @floatCast(s.dye_rate),
+        .audio = @floatCast(p.audio),
     };
     g.recolor = false;
 }

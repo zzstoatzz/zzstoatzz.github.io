@@ -25,6 +25,7 @@ struct U {
   m_vint: f32, m_speed: f32, build_lines: u32, has_attr: u32,
   line_keep: u32, nshapes: u32, aux: u32, mode: u32,
   paint: u32, recolor: u32, sp_force: f32, dye_rate: f32,
+  audio: f32, pad0: f32, pad1: f32, pad2: f32,
 };
 // physics.zig species_core, dye_reach, paint_reach, max_species; color modes
 const SPECIES_CORE = 0.3;

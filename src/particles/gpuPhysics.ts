@@ -46,7 +46,7 @@ const S_SIZE = 16; // static: radius, mass, color
 const P_SIZE = 32; // sorted particle
 const L_SIZE = 12; // line: a, b, alpha
 const SHAPE_SIZE = 64;
-const U_SIZE = 160;
+const U_SIZE = 176;
 // physics.zig `species`: max_species² f32
 const SPECIES_SIZE = 16 * 16 * 4;
 const R_SIZE = 16 * 2 + 16 * 16; // size, connection color, 16 palette slots

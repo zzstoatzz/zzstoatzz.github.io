@@ -219,6 +219,8 @@ export class UIController {
 						<button id="newSpecies" class="button">new species</button>
 					</div>
 					${slider("DYE_SPREAD", "dye")}
+					<label class="control-group" style="display:flex;align-items:center;gap:12px;min-height:44px" for="AUDIO_REACTIVE"><input type="checkbox" id="AUDIO_REACTIVE"> react to music</label>
+					<p class="section-note">play music with ♪. enabling reloads the player once. live response currently needs desktop Chrome or Edge without touch input.</p>
 				</div>
 			</div>
 		`;
@@ -291,7 +293,7 @@ export class UIController {
 		}
 		
 		// Checkbox controls
-		for (const checkboxKey of ["ENABLE_VORTEX_FORCE", "PARTICLE_SINGLE_COLOR"] as const) {
+		for (const checkboxKey of ["ENABLE_VORTEX_FORCE", "PARTICLE_SINGLE_COLOR", "AUDIO_REACTIVE"] as const) {
 			const checkbox = document.getElementById(checkboxKey);
 			if (!checkbox) continue;
 			const handleCheckboxChange = () => {
