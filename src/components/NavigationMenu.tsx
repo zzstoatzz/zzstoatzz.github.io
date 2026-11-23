@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useSyncExternalStore } from 'react';
 import { navigate } from 'astro:transitions/client';
 import { usePathname } from './pathname';
 import { plyrEmbedUrl, type TealPlay } from '../utils/teal';
@@ -25,7 +25,8 @@ const navItems: NavItem[] = [
 export default function NavigationMenu() {
     const [isOpen, setIsOpen] = useState(false);
     const [selectedIndex, setSelectedIndex] = useState(0);
-    const [mounted, setMounted] = useState(false);
+    // true once hydrated on the client, false during server rendering
+    const mounted = useSyncExternalStore(subscribeNever, () => true, () => false);
     const [statusData, setStatusData] = useState<StatusData | null>(null);
     const [lastPlay, setLastPlay] = useState<TealPlay | null>(null);
     const pathname = usePathname();
@@ -44,11 +45,6 @@ export default function NavigationMenu() {
         handleClose();
         navigate(href);
     }, [handleClose]);
-
-    // Client-side mounting
-    useEffect(() => {
-        setMounted(true);
-    }, []);
 
     // Status fetching from ATProto
     useEffect(() => {
@@ -169,9 +165,9 @@ export default function NavigationMenu() {
             {/* Nav trigger button */}
             <button
                 onClick={handleToggle}
-                className="glass-thin fixed top-[calc(0.5rem+env(safe-area-inset-top,0px))] left-1/2 transform -translate-x-1/2 z-[100] text-cyan-300/80 px-3 py-1.5
+                className="glass-thin fixed top-[calc(0.5rem+env(safe-area-inset-top,0px))] left-1/2 transform -translate-x-1/2 z-100 text-cyan-300/80 px-3 py-1.5
                        hover:text-cyan-300 transition-all
-                       focus:outline-none focus:ring-1 focus:ring-cyan-300/30 text-xs"
+                       focus:outline-hidden focus:ring-1 focus:ring-cyan-300/30 text-xs"
                 style={{ borderRadius: '999px' }}
                 aria-label="Toggle Navigation"
                 type="button"
@@ -181,10 +177,10 @@ export default function NavigationMenu() {
 
             {/* Navigation overlay */}
             {isOpen && (
-                <div className="fixed inset-0 z-[200] flex items-start justify-center pt-20">
+                <div className="fixed inset-0 z-200 flex items-start justify-center pt-20">
                     {/* Backdrop */}
                     <div 
-                        className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+                        className="absolute inset-0 bg-black/50 backdrop-blur-xs"
                         onClick={handleClose}
                     />
                     
@@ -195,7 +191,7 @@ export default function NavigationMenu() {
                             <h2 className="text-cyan-300 text-sm font-light">navigation</h2>
                             <div className="flex items-center gap-2">
                                 <div className="hidden sm:flex items-center gap-1 text-xs text-gray-500">
-                                    <kbd className="px-1.5 py-0.5 bg-gray-800 border border-gray-700 rounded text-xs">⌘K</kbd>
+                                    <kbd className="px-1.5 py-0.5 bg-gray-800 border border-gray-700 rounded-sm text-xs">⌘K</kbd>
                                 </div>
                                 <button
                                     onClick={handleClose}
@@ -299,15 +295,15 @@ export default function NavigationMenu() {
                         <div className="hidden sm:block px-4 py-2 border-t border-white/5">
                             <div className="flex items-center gap-4 text-xs text-gray-500">
                                 <span className="flex items-center gap-1">
-                                    <kbd className="px-1 py-0.5 bg-gray-800 border border-gray-700 rounded">↑↓</kbd>
+                                    <kbd className="px-1 py-0.5 bg-gray-800 border border-gray-700 rounded-sm">↑↓</kbd>
                                     navigate
                                 </span>
                                 <span className="flex items-center gap-1">
-                                    <kbd className="px-1 py-0.5 bg-gray-800 border border-gray-700 rounded">↵</kbd>
+                                    <kbd className="px-1 py-0.5 bg-gray-800 border border-gray-700 rounded-sm">↵</kbd>
                                     select
                                 </span>
                                 <span className="flex items-center gap-1">
-                                    <kbd className="px-1 py-0.5 bg-gray-800 border border-gray-700 rounded">esc</kbd>
+                                    <kbd className="px-1 py-0.5 bg-gray-800 border border-gray-700 rounded-sm">esc</kbd>
                                     close
                                 </span>
                             </div>
@@ -317,4 +313,8 @@ export default function NavigationMenu() {
             )}
         </>
     );
+}
+
+function subscribeNever() {
+    return () => {};
 }

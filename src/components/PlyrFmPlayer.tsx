@@ -149,7 +149,7 @@ export default function PlyrFmPlayer() {
                         from the close strip above. text-base (16px) avoids iOS Safari's
                         auto-zoom on focus. */}
                     <div className="shrink-0 px-3 pt-3 pb-2">
-                        <div className="relative flex items-center gap-2 bg-white/[0.06] hover:bg-white/[0.08] focus-within:bg-white/[0.10] border border-white/10 focus-within:border-white/25 rounded-xl transition-colors">
+                        <div className="relative flex items-center gap-2 bg-white/6 hover:bg-white/8 focus-within:bg-white/10 border border-white/10 focus-within:border-white/25 rounded-xl transition-colors">
                             <svg
                                 xmlns="http://www.w3.org/2000/svg"
                                 viewBox="0 0 24 24"
@@ -169,7 +169,7 @@ export default function PlyrFmPlayer() {
                                 value={query}
                                 onChange={(e) => handleInput(e.target.value)}
                                 onFocus={() => results.length > 0 && setShowResults(true)}
-                                className="flex-1 bg-transparent text-white text-base py-3 pr-2 focus:outline-none placeholder:text-white/40 min-w-0"
+                                className="flex-1 bg-transparent text-white text-base py-3 pr-2 focus:outline-hidden placeholder:text-white/40 min-w-0"
                                 placeholder="search plyr.fm"
                                 onClick={(e) => e.stopPropagation()}
                                 aria-label="search plyr.fm"
@@ -210,7 +210,7 @@ export default function PlyrFmPlayer() {
                                         className="w-full text-left px-3 py-2.5 hover:bg-white/5 transition-colors flex items-center gap-3 border-b border-white/5 last:border-b-0"
                                     >
                                         {r.image_url && (
-                                            <img src={r.image_url} alt="" className="w-11 h-11 rounded object-cover shrink-0" />
+                                            <img src={r.image_url} alt="" className="w-11 h-11 rounded-sm object-cover shrink-0" />
                                         )}
                                         <div className="min-w-0">
                                             <div className="text-cyan-300 text-sm truncate">{displayName(r)}</div>

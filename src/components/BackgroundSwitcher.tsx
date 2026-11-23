@@ -24,7 +24,7 @@ export default function BackgroundSwitcher() {
                 onClick={() => setIsOpen(!isOpen)}
                 className="glass-thin text-cyan-300/80 p-1.5
                     hover:text-cyan-300 transition-all scale-90
-                    focus:outline-none focus:ring-1 focus:ring-cyan-300/30"
+                    focus:outline-hidden focus:ring-1 focus:ring-cyan-300/30"
                 style={{ borderRadius: '999px' }}
                 aria-label="Toggle background settings"
             >
@@ -42,7 +42,7 @@ export default function BackgroundSwitcher() {
                                 id="background-type"
                                 value={background.type}
                                 onChange={(e) => handleTypeChange(e.target.value as BackgroundType)}
-                                className="w-full bg-gray-700 text-white rounded p-2"
+                                className="w-full bg-gray-700 text-white rounded-sm p-2"
                             >
                                 <option value="solid">Solid Color</option>
                                 <option value="image">Image</option>
@@ -57,7 +57,7 @@ export default function BackgroundSwitcher() {
                                     type="color"
                                     value={background.color}
                                     onChange={(e) => setBackground({ ...background, color: e.target.value })}
-                                    className="w-full h-8 rounded cursor-pointer"
+                                    className="w-full h-8 rounded-sm cursor-pointer"
                                 />
                             </div>
                         )}
@@ -100,7 +100,7 @@ export default function BackgroundSwitcher() {
                                             value={background.imageUrl || ''}
                                             onChange={(e) => setBackground({ ...background, imageUrl: e.target.value })}
                                             placeholder="Enter image URL"
-                                            className="mt-2 w-full bg-gray-700 text-white rounded p-2"
+                                            className="mt-2 w-full bg-gray-700 text-white rounded-sm p-2"
                                         />
                                     )}
                                 </div>

@@ -33,7 +33,7 @@ export const detectPitch = (
 		yinBuffer = new Float32Array(bufferSize);
 	}
 
-	let period = 0;
+	let period: number;
 	let clarity = 0;
 
 	for (let tau = 0; tau < bufferSize / 2; tau++) {
@@ -270,7 +270,7 @@ export class PitchDetector {
 			this.isRunning = true;
 		} catch (err) {
 			console.error("Failed to start pitch detection:", err);
-			throw new Error(`Failed to start pitch detection: ${err instanceof Error ? err.message : err}`);
+			throw new Error(`Failed to start pitch detection: ${err instanceof Error ? err.message : err}`, { cause: err });
 		}
 	}
 

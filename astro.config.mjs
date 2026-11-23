@@ -1,7 +1,6 @@
 import { defineConfig } from 'astro/config';
 import react from '@astrojs/react';
-import tailwindcss from 'tailwindcss';
-import autoprefixer from 'autoprefixer';
+import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
     site: 'https://zzstoatzz.io',
@@ -14,7 +13,9 @@ export default defineConfig({
     // /about is served from about.html, as github pages expects
     build: { format: 'file' },
     vite: {
-        css: { postcss: { plugins: [tailwindcss(), autoprefixer()] } },
+        // tailwind's lightningcss pass would also fold backdrop-filter into its
+        // -webkit- twin, so its optimizer stays off and esbuild minifies below
+        plugins: [tailwindcss({ optimize: false })],
         // lightningcss (vite's default) minifies `backdrop-filter` plus its
         // -webkit- twin down to the prefixed one only, which chrome ignores
         build: { cssMinify: 'esbuild' },
