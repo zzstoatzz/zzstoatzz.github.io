@@ -1,10 +1,16 @@
-// the /work page: libraries and services i've built, each with the one number
-// or fact that shows it's real. numbers are as of early dec 2026:
-// - fastmcp downloads: the repo's own pypi feed (PrefectHQ/fastmcp, status branch,
-//   downloads.json), summed over the last 30 days
-// - merged PRs: github search, repo:PrefectHQ/fastmcp author:zzstoatzz is:merged
-// - zat / zds: their READMEs on tangled
-// update them by hand when they drift.
+import { useEffect, useState } from 'react';
+import {
+    compact,
+    DOWNLOADS_URL,
+    MERGED_PRS_URL,
+    mergedPrCount,
+    recentDownloads,
+    releaseCount,
+} from '../utils/fastmcpStats';
+
+// the /work page: libraries and services i've built. fastmcp's numbers load
+// live in the browser (see utils/fastmcpStats); a number whose fetch fails is
+// left out. no counts are written into this file.
 
 interface Item {
     name: string;
@@ -12,6 +18,8 @@ interface Item {
     blurb: string;
     // short facts, shown as small tags under the blurb
     facts?: string[];
+    // fastmcp only: facts fetched at page load
+    liveFacts?: boolean;
     // a few notable pieces of the project, one line each
     parts?: { text: string; href?: string }[];
 }
@@ -31,7 +39,7 @@ const GROUPS: Group[] = [
                 name: 'fastmcp',
                 href: 'https://github.com/PrefectHQ/fastmcp',
                 blurb: 'the python framework for MCP servers and clients. co-author and current maintainer.',
-                facts: ['~90M downloads / month', '548 merged PRs', '150+ releases'],
+                liveFacts: true,
                 parts: [
                     {
                         text: 'own the release line: versioning, changelogs, deprecation windows, backports to 3.x, and the automation that drafts releases from changelog entries',
@@ -99,6 +107,38 @@ const GROUPS: Group[] = [
         ],
     },
     {
+        label: 'zig · tooling',
+        note: 'libraries the atproto work needed, pulled out on their own',
+        items: [
+            {
+                name: 'hegel-zig',
+                href: 'https://tangled.org/zzstoatzz.io/hegel-zig',
+                blurb: 'property-based testing and deterministic simulation for zig: generation, shrinking, replay and fault injection. a native port of the hegel engine, which builds on hypothesis.',
+                parts: [{ text: 'fuzzes zat, zds and the zig backend of plyr.fm' }],
+            },
+            {
+                name: 'mcp',
+                href: 'https://tangled.org/zzstoatzz.io/mcp',
+                blurb: 'a Model Context Protocol library for zig, server and client.',
+            },
+            {
+                name: 'fastmzp',
+                href: 'https://tangled.org/zzstoatzz.io/fastmzp',
+                blurb: "the ergonomic layer over it, in the spirit of python's fastmcp.",
+            },
+            {
+                name: 'publex',
+                href: 'https://tangled.org/zzstoatzz.io/publex',
+                blurb: 'checks atproto lexicon changes stay forward-compatible, and publishes them from CI.',
+            },
+            {
+                name: 'pmdeflate',
+                href: 'https://tangled.org/zzstoatzz.io/pmdeflate',
+                blurb: 'websocket compression (permessage-deflate, RFC 7692) in pure zig.',
+            },
+        ],
+    },
+    {
         label: 'things people use',
         items: [
             {
@@ -126,7 +166,35 @@ const TALKS = [{ name: 'MCP events', where: 'FastMCP SF, dec 2026', href: '/talk
 const external = (href: string) =>
     href.startsWith('http') ? { target: '_blank', rel: 'noopener noreferrer' } : {};
 
+function useFastmcpFacts(): string[] {
+    const [downloads, setDownloads] = useState<string>();
+    const [prs, setPrs] = useState<string>();
+    const [releases, setReleases] = useState<string>();
+
+    useEffect(() => {
+        fetch(DOWNLOADS_URL)
+            .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+            .then((feed) => {
+                const month = recentDownloads(feed);
+                const count = releaseCount(feed);
+                if (month) setDownloads(`${compact(month)} downloads in the last 30 days`);
+                if (count) setReleases(`${count} releases`);
+            })
+            .catch(() => {});
+        fetch(MERGED_PRS_URL)
+            .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+            .then((search) => {
+                const count = mergedPrCount(search);
+                if (count) setPrs(`${count} merged PRs`);
+            })
+            .catch(() => {});
+    }, []);
+
+    return [downloads, prs, releases].filter((f): f is string => Boolean(f));
+}
+
 export default function Work() {
+    const liveFacts = useFastmcpFacts();
     return (
         <main className="about">
             <header className="about-head">
@@ -156,9 +224,9 @@ export default function Work() {
                                     {item.name}
                                 </a>
                                 <p className="work-blurb">{item.blurb}</p>
-                                {item.facts && (
+                                {(item.liveFacts ? liveFacts : item.facts ?? []).length > 0 && (
                                     <ul className="work-facts">
-                                        {item.facts.map((fact) => (
+                                        {(item.liveFacts ? liveFacts : item.facts ?? []).map((fact) => (
                                             <li key={fact}>{fact}</li>
                                         ))}
                                     </ul>
