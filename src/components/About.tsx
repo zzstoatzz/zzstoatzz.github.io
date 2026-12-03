@@ -109,6 +109,11 @@ export default function About() {
                     .
                 </p>
                 <p>
+                    I build and maintain open-source libraries, mostly Python for people building with LLMs (I
+                    co-author and maintain <a href="https://github.com/PrefectHQ/fastmcp" target="_blank" rel="noopener noreferrer">fastmcp</a>)
+                    and Zig for the AT Protocol. <a href="/work">Here&apos;s what I&apos;ve built</a>.
+                </p>
+                <p>
                     Feel free to get in touch if you have an idea for a project or just want to chat!
                 </p>
             </div>

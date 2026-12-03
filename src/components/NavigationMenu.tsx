@@ -19,6 +19,7 @@ interface NavItem {
 const navItems: NavItem[] = [
     { href: '/', label: 'home', description: 'back to the main page' },
     { href: '/about', label: 'about', description: 'who i am · get in touch' },
+    { href: '/work', label: 'work', description: 'libraries & things i\'ve built' },
     { href: '/tuner', label: 'tuner', description: 'guitar tuner tool' },
 ];
 
