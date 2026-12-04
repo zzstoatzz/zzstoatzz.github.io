@@ -8,168 +8,79 @@ import {
     releaseCount,
 } from '../utils/fastmcpStats';
 
-// the /work page: libraries and services i've built. fastmcp's numbers load
-// live in the browser (see utils/fastmcpStats); a number whose fetch fails is
-// left out. no counts are written into this file.
+// the /work page. fastmcp's numbers load live in the browser (utils/fastmcpStats);
+// a number whose fetch fails is dropped, and none are written into this file.
 
-interface Item {
+interface Tile {
     name: string;
     href: string;
-    blurb: string;
-    // short facts, shown as small tags under the blurb
-    facts?: string[];
-    // fastmcp only: facts fetched at page load
-    liveFacts?: boolean;
-    // a few notable pieces of the project, one line each
-    parts?: { text: string; href?: string }[];
+    what: string;
+    // a short tail: where it runs, or what it's written in
+    meta?: string;
 }
 
 interface Group {
     label: string;
-    note?: string;
-    items: Item[];
+    tiles: Tile[];
 }
 
 const GROUPS: Group[] = [
     {
         label: 'python',
-        note: 'libraries for people building with LLMs and agents',
-        items: [
-            {
-                name: 'fastmcp',
-                href: 'https://github.com/PrefectHQ/fastmcp',
-                blurb: 'the python framework for MCP servers and clients. co-author and current maintainer.',
-                liveFacts: true,
-                parts: [
-                    {
-                        text: 'own the release line: versioning, changelogs, deprecation windows, backports to 3.x, and the automation that drafts releases from changelog entries',
-                        href: 'https://gofastmcp.com/changelog',
-                    },
-                    {
-                        text: 'MCP events (SEP-3415): poll, push and webhook delivery, split into its own fastmcp-events package',
-                        href: '/talks/mcp-events/',
-                    },
-                    { text: 'skills: serve agent skills from a directory as MCP resources' },
-                    { text: 'usage middleware: per-user, per-tool metrics' },
-                    { text: 'oauth proxy hardening: one-time code and refresh token redemption under concurrency' },
-                ],
-            },
-            {
-                name: 'mdxify',
-                href: 'https://github.com/zzstoatzz/mdxify',
-                blurb: 'generates MDX API reference docs from python modules. fastmcp and prefect build their python SDK docs with it.',
-            },
-            {
-                name: 'pretty-mod',
-                href: 'https://github.com/zzstoatzz/pretty-mod',
-                blurb: 'a module tree explorer for LLMs (and humans). rust core, shipped as maturin wheels.',
-            },
-            {
-                name: 'raggy',
-                href: 'https://github.com/zzstoatzz/raggy',
-                blurb: 'scrape the web and load documents into vector stores (chroma, turbopuffer).',
-            },
+        tiles: [
+            { name: 'mdxify', href: 'https://github.com/zzstoatzz/mdxify', what: 'API reference docs from python modules', meta: 'fastmcp + prefect docs' },
+            { name: 'pretty-mod', href: 'https://github.com/zzstoatzz/pretty-mod', what: 'module tree explorer for LLMs and humans', meta: 'rust core' },
+            { name: 'raggy', href: 'https://github.com/zzstoatzz/raggy', what: 'scrape the web into vector stores' },
+            { name: 'pdsx', href: 'https://github.com/zzstoatzz/pdsx', what: 'CLI for atproto record operations' },
         ],
     },
     {
         label: 'zig · atproto',
-        note: 'protocol building blocks, and the servers i run on them',
-        items: [
-            {
-                name: 'zat',
-                href: 'https://tangled.org/zat.dev/zat',
-                blurb: 'atproto building blocks for zig: identity, DAG-CBOR and CAR, MST, crypto, OAuth helpers, firehose and jetstream clients.',
-                facts: ['passes the atproto interop tests', 'MIT'],
-            },
-            {
-                name: 'zds',
-                href: 'https://tangled.org/zat.dev/zds',
-                blurb: 'a personal data server in zig, built on zat. passkeys, litestream backups, experimental spaces.',
-                facts: ['live at pds.zat.dev'],
-            },
-            {
-                name: 'zlay',
-                href: 'https://tangled.org/zat.dev/zlay',
-                blurb: 'a relay in zig: crawls every PDS directly, verifies commit signatures, serves the merged event stream.',
-                facts: ['live at zlay.waow.tech'],
-            },
-            {
-                name: 'stream',
-                href: 'https://tangled.org/zat.dev/stream',
-                blurb: 'a zig port of jetstream v2: the whole network archived in sealed segments, plus live subscriptions.',
-                facts: ['live at stream.waow.tech'],
-            },
-            {
-                name: 'pdsx',
-                href: 'https://github.com/zzstoatzz/pdsx',
-                blurb: 'a general-purpose CLI for atproto record operations (python).',
-            },
+        tiles: [
+            { name: 'zat', href: 'https://tangled.org/zat.dev/zat', what: 'atproto building blocks for zig', meta: 'passes the interop tests' },
+            { name: 'zds', href: 'https://tangled.org/zat.dev/zds', what: 'a personal data server', meta: 'pds.zat.dev' },
+            { name: 'zlay', href: 'https://tangled.org/zat.dev/zlay', what: 'a relay that crawls every PDS', meta: 'zlay.waow.tech' },
+            { name: 'stream', href: 'https://tangled.org/zat.dev/stream', what: 'jetstream v2, the whole network archived', meta: 'stream.waow.tech' },
         ],
     },
     {
         label: 'zig · tooling',
-        note: 'libraries the atproto work needed, pulled out on their own',
-        items: [
-            {
-                name: 'hegel-zig',
-                href: 'https://tangled.org/zzstoatzz.io/hegel-zig',
-                blurb: 'property-based testing and deterministic simulation for zig: generation, shrinking, replay and fault injection. a native port of the hegel engine, which builds on hypothesis.',
-                parts: [{ text: 'fuzzes zat, zds and the zig backend of plyr.fm' }],
-            },
-            {
-                name: 'mcp',
-                href: 'https://tangled.org/zzstoatzz.io/mcp',
-                blurb: 'a Model Context Protocol library for zig, server and client.',
-            },
-            {
-                name: 'fastmzp',
-                href: 'https://tangled.org/zzstoatzz.io/fastmzp',
-                blurb: "the ergonomic layer over it, in the spirit of python's fastmcp.",
-            },
-            {
-                name: 'publex',
-                href: 'https://tangled.org/zzstoatzz.io/publex',
-                blurb: 'checks atproto lexicon changes stay forward-compatible, and publishes them from CI.',
-            },
-            {
-                name: 'pmdeflate',
-                href: 'https://tangled.org/zzstoatzz.io/pmdeflate',
-                blurb: 'websocket compression (permessage-deflate, RFC 7692) in pure zig.',
-            },
+        tiles: [
+            { name: 'hegel-zig', href: 'https://tangled.org/zzstoatzz.io/hegel-zig', what: 'property testing and deterministic simulation', meta: 'fuzzes zat, zds, plyr.fm' },
+            { name: 'mcp', href: 'https://tangled.org/zzstoatzz.io/mcp', what: 'MCP server and client for zig' },
+            { name: 'fastmzp', href: 'https://tangled.org/zzstoatzz.io/fastmzp', what: 'the fastmcp-style layer on top' },
+            { name: 'publex', href: 'https://tangled.org/zzstoatzz.io/publex', what: 'lexicon compatibility checks in CI' },
+            { name: 'pmdeflate', href: 'https://tangled.org/zzstoatzz.io/pmdeflate', what: 'websocket compression, pure zig' },
         ],
     },
     {
         label: 'things people use',
-        items: [
-            {
-                name: 'plyr.fm',
-                href: 'https://plyr.fm',
-                blurb: 'music streaming on atproto. python SDK, CLI and MCP server alongside.',
-            },
-            {
-                name: 'typeahead',
-                href: 'https://typeahead.waow.tech',
-                blurb: 'find people across atproto by handle or name. a public API other apps build account search on.',
-                parts: [{ text: "who's using it", href: 'https://typeahead.waow.tech/stats' }],
-            },
-            {
-                name: 'pub search',
-                href: 'https://pub-search.waow.tech',
-                blurb: 'keyword and semantic search over writing on atproto (leaflet, standard.site and friends), with a hosted MCP server.',
-            },
+        tiles: [
+            { name: 'plyr.fm', href: 'https://plyr.fm', what: 'music streaming on atproto' },
+            { name: 'typeahead', href: 'https://typeahead.waow.tech', what: 'account search API for atproto' },
+            { name: 'pub search', href: 'https://pub-search.waow.tech', what: 'search writing across atproto' },
         ],
     },
 ];
 
-const TALKS = [{ name: 'MCP events', where: 'FastMCP SF, dec 2026', href: '/talks/mcp-events/' }];
+const SHIPPED = [
+    { text: 'events', href: '/talks/mcp-events/' },
+    { text: 'skills' },
+    { text: 'usage middleware' },
+    { text: 'oauth proxy hardening' },
+    { text: 'the release line', href: 'https://gofastmcp.com/changelog' },
+];
 
 const external = (href: string) =>
     href.startsWith('http') ? { target: '_blank', rel: 'noopener noreferrer' } : {};
 
-function useFastmcpFacts(): string[] {
-    const [downloads, setDownloads] = useState<string>();
-    const [prs, setPrs] = useState<string>();
-    const [releases, setReleases] = useState<string>();
+// undefined while loading, null when the fetch failed
+type Stat = { value: string; label: string } | null | undefined;
+
+function useFastmcpStats(): Stat[] {
+    const [downloads, setDownloads] = useState<Stat>();
+    const [prs, setPrs] = useState<Stat>();
+    const [releases, setReleases] = useState<Stat>();
 
     useEffect(() => {
         fetch(DOWNLOADS_URL)
@@ -177,75 +88,87 @@ function useFastmcpFacts(): string[] {
             .then((feed) => {
                 const month = recentDownloads(feed);
                 const count = releaseCount(feed);
-                if (month) setDownloads(`${compact(month)} downloads in the last 30 days`);
-                if (count) setReleases(`${count} releases`);
+                setDownloads(month ? { value: compact(month), label: 'downloads, last 30 days' } : null);
+                setReleases(count ? { value: String(count), label: 'releases' } : null);
             })
-            .catch(() => {});
+            .catch(() => {
+                setDownloads(null);
+                setReleases(null);
+            });
         fetch(MERGED_PRS_URL)
             .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
             .then((search) => {
                 const count = mergedPrCount(search);
-                if (count) setPrs(`${count} merged PRs`);
+                setPrs(count ? { value: String(count), label: 'of my PRs merged' } : null);
             })
-            .catch(() => {});
+            .catch(() => setPrs(null));
     }, []);
 
-    return [downloads, prs, releases].filter((f): f is string => Boolean(f));
+    return [downloads, prs, releases];
 }
 
 export default function Work() {
-    const liveFacts = useFastmcpFacts();
+    const stats = useFastmcpStats().filter((s) => s !== null);
+
     return (
         <main className="about">
             <header className="about-head">
                 <h1 className="about-name">work</h1>
                 <p className="about-tagline">
-                    <span className="about-tagline-line">libraries, protocol tooling, and the services on top</span>
+                    <span className="about-tagline-line">python for people building with LLMs</span>
+                    <span className="about-tagline-line">zig for the AT Protocol</span>
                 </p>
             </header>
 
-            <div className="about-prose">
-                <p>
-                    mostly python for people building with LLMs, and zig for the AT Protocol. i like the unglamorous
-                    parts of a library too: typed public APIs, releases, changelogs and deprecations.
-                </p>
-            </div>
+            <section className="work-hero glass-thin" aria-label="fastmcp">
+                <div className="work-hero-top">
+                    <a href="https://github.com/PrefectHQ/fastmcp" className="work-hero-name" target="_blank" rel="noopener noreferrer">
+                        fastmcp
+                    </a>
+                    <span className="work-hero-role">co-author · maintainer</span>
+                </div>
+                <p className="work-hero-what">the python framework for MCP servers and clients</p>
+
+                {stats.length > 0 && (
+                    <dl className="work-stats">
+                        {stats.map((stat, i) => (
+                            <div key={i} className="work-stat">
+                                <dt className="work-stat-label">{stat ? stat.label : 'loading'}</dt>
+                                <dd className="work-stat-value">{stat ? stat.value : '·'}</dd>
+                            </div>
+                        ))}
+                    </dl>
+                )}
+
+                <div className="work-shipped">
+                    <span className="about-now-label">shipped</span>
+                    <ul>
+                        {SHIPPED.map((s) => (
+                            <li key={s.text}>
+                                {s.href ? (
+                                    <a href={s.href} {...external(s.href)}>
+                                        {s.text}
+                                    </a>
+                                ) : (
+                                    s.text
+                                )}
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            </section>
 
             {GROUPS.map((group) => (
                 <section key={group.label} className="work-group" aria-label={group.label}>
-                    <div className="work-group-head">
-                        <span className="about-find-label">{group.label}</span>
-                        {group.note && <span className="work-group-note">{group.note}</span>}
-                    </div>
-                    <ul className="work-list">
-                        {group.items.map((item) => (
-                            <li key={item.name} className="work-item">
-                                <a href={item.href} className="work-name" {...external(item.href)}>
-                                    {item.name}
+                    <span className="about-find-label">{group.label}</span>
+                    <ul className="work-tiles">
+                        {group.tiles.map((tile) => (
+                            <li key={tile.name}>
+                                <a href={tile.href} className="work-tile" {...external(tile.href)}>
+                                    <b>{tile.name}</b>
+                                    <small>{tile.what}</small>
+                                    {tile.meta && <span className="work-tile-meta">{tile.meta}</span>}
                                 </a>
-                                <p className="work-blurb">{item.blurb}</p>
-                                {(item.liveFacts ? liveFacts : item.facts ?? []).length > 0 && (
-                                    <ul className="work-facts">
-                                        {(item.liveFacts ? liveFacts : item.facts ?? []).map((fact) => (
-                                            <li key={fact}>{fact}</li>
-                                        ))}
-                                    </ul>
-                                )}
-                                {item.parts && (
-                                    <ul className="work-parts">
-                                        {item.parts.map((part) => (
-                                            <li key={part.text}>
-                                                {part.href ? (
-                                                    <a href={part.href} {...external(part.href)}>
-                                                        {part.text}
-                                                    </a>
-                                                ) : (
-                                                    part.text
-                                                )}
-                                            </li>
-                                        ))}
-                                    </ul>
-                                )}
                             </li>
                         ))}
                     </ul>
@@ -253,31 +176,31 @@ export default function Work() {
             ))}
 
             <section className="work-group" aria-label="talks">
-                <div className="work-group-head">
-                    <span className="about-find-label">talks</span>
-                </div>
-                <ul className="work-list">
-                    {TALKS.map((talk) => (
-                        <li key={talk.name} className="work-item">
-                            <a href={talk.href} className="work-name">
-                                {talk.name}
-                            </a>
-                            <p className="work-blurb">{talk.where}</p>
-                        </li>
-                    ))}
+                <span className="about-find-label">talks</span>
+                <ul className="work-tiles">
+                    <li>
+                        <a href="/talks/mcp-events/" className="work-tile">
+                            <b>MCP events</b>
+                            <small>poll, push and webhooks for MCP servers</small>
+                            <span className="work-tile-meta">FastMCP SF · dec 2026</span>
+                        </a>
+                    </li>
                 </ul>
             </section>
 
             <p className="work-more">
-                everything else lives on{' '}
+                the rest:{' '}
                 <a href="https://github.com/zzstoatzz" target="_blank" rel="noopener noreferrer">
                     github
                 </a>{' '}
-                and{' '}
+                ·{' '}
                 <a href="https://tangled.org/@zzstoatzz.io" target="_blank" rel="noopener noreferrer">
                     tangled
+                </a>{' '}
+                ·{' '}
+                <a href="https://nate.tngl.io/timeline/" target="_blank" rel="noopener noreferrer">
+                    everything over time ↗
                 </a>
-                .
             </p>
         </main>
     );
