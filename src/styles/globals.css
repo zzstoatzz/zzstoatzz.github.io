@@ -476,6 +476,12 @@
   }
 }
 
+@utility work-logo {
+  /* real logos sit a bit smaller than the doodles so they don't shout */
+  padding: 0.6rem;
+  object-fit: contain;
+}
+
 @utility work-rows {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));

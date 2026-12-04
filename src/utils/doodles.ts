@@ -1,7 +1,7 @@
 import { face, type Doodle, type Stroke } from './doodle';
 
-// one little drawing per section of the /work page, in doodl's palette on its
-// 1024 canvas. projects use their own favicons; these are for the sections.
+// little drawings for the /work page's sections that have no logo of their own,
+// in doodl's palette on its 1024 canvas.
 // colored shapes carry the faces, so the ink stays visible on the dark page.
 
 const BLUE = '#1c7ed6';
@@ -43,46 +43,8 @@ const box = (cx: number, cy: number, w: number, h: number, r: number, color: str
     };
 };
 
-const line = (d: string, size: number, color: string): Stroke => ({ color, d, size });
 
 export const DOODLES = {
-    python: {
-        name: 'python',
-        strokes: [
-            {
-                color: BLUE,
-                d: 'M 690 400 C 640 540 360 460 330 620 C 300 780 560 820 800 770',
-                taper: [[0, 120], [0.6, 100], [1, 24]],
-            },
-            line('M 830 300 L 900 300 L 935 265 M 900 300 L 935 335', 18, PINK),
-            blob(700, 300, 140, BLUE),
-            ...face(700, 300, 140, true),
-            blob(220, 300, 26, ORANGE),
-            blob(300, 210, 18, ORANGE),
-        ],
-    },
-    atproto: {
-        name: 'atproto',
-        strokes: [
-            { color: GREEN, d: 'M 80 260 C 250 180 400 340 560 260 C 720 180 860 340 950 260', taper: [[0, 30], [0.5, 70], [1, 30]] },
-            { color: BLUE, d: 'M 80 800 C 250 720 400 880 560 800 C 720 720 860 880 950 800', taper: [[0, 30], [0.5, 70], [1, 30]] },
-            line('M 700 530 L 840 440 L 840 620 Z', 60, ORANGE),
-            slab(420, 530, 610, 530, 240, ORANGE),
-            ...face(470, 530, 150, true),
-            blob(220, 470, 22, BLUE),
-            blob(190, 400, 15, BLUE),
-        ],
-    },
-    tooling: {
-        name: 'tooling',
-        strokes: [
-            slab(420, 160, 420, 320, 60, ORANGE),
-            slab(604, 160, 604, 320, 60, ORANGE),
-            { color: BLUE, d: 'M 512 740 C 512 880 700 860 840 930', taper: [[0, 54], [1, 28]] },
-            box(512, 500, 400, 460, 90, GREEN),
-            ...face(512, 500, 190, true),
-        ],
-    },
     apps: {
         name: 'apps',
         strokes: [

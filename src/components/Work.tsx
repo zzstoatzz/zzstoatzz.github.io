@@ -3,10 +3,11 @@ import Doodle from './Doodle';
 import { DOODLES } from '../utils/doodles';
 import { compact, DOWNLOADS_URL, recentDownloads } from '../utils/fastmcpStats';
 
-// the /work page. each section gets a little doodl-style drawing (utils/doodles);
-// projects that have their own favicon show it (public/work-icons). the one number
-// on the page, fastmcp's downloads, loads live in the browser and is left out if
-// the fetch fails; nothing is written into this file.
+// the /work page. each section gets its language's logo or, failing that, a
+// little doodl-style drawing (utils/doodles); projects that have their own
+// favicon show it (public/work-icons). the one number on the page, fastmcp's
+// downloads, loads live in the browser and is left out if the fetch fails;
+// nothing is written into this file.
 
 interface Project {
     name: string;
@@ -20,14 +21,15 @@ interface Project {
 
 interface Group {
     label: string;
-    doodle: keyof typeof DOODLES;
+    // a section has a real logo (public/work-icons) or one of the doodles
+    mark: { logo: string } | { doodle: keyof typeof DOODLES };
     projects: Project[];
 }
 
 const GROUPS: Group[] = [
     {
         label: 'python',
-        doodle: 'python',
+        mark: { logo: '/work-icons/python.svg' },
         projects: [
             { name: 'mdxify', href: 'https://github.com/zzstoatzz/mdxify', what: 'API reference docs from python modules', meta: 'fastmcp + prefect docs' },
             { name: 'pretty-mod', href: 'https://github.com/zzstoatzz/pretty-mod', what: 'module tree explorer for LLMs and humans', meta: 'rust core' },
@@ -37,7 +39,7 @@ const GROUPS: Group[] = [
     },
     {
         label: 'zig · atproto',
-        doodle: 'atproto',
+        mark: { logo: '/work-icons/zig.svg' },
         projects: [
             { name: 'zat', href: 'https://tangled.org/zat.dev/zat', what: 'atproto building blocks for zig', meta: 'passes the interop tests' },
             { name: 'zds', href: 'https://tangled.org/zat.dev/zds', what: 'a personal data server', meta: 'pds.zat.dev' },
@@ -47,7 +49,7 @@ const GROUPS: Group[] = [
     },
     {
         label: 'zig · tooling',
-        doodle: 'tooling',
+        mark: { logo: '/work-icons/zig.svg' },
         projects: [
             { name: 'hegel-zig', href: 'https://tangled.org/zzstoatzz.io/hegel-zig', what: 'property testing and deterministic simulation', meta: 'fuzzes zat, zds, plyr.fm' },
             { name: 'mcp', href: 'https://tangled.org/zzstoatzz.io/mcp', what: 'MCP server and client for zig' },
@@ -58,7 +60,7 @@ const GROUPS: Group[] = [
     },
     {
         label: 'things people use',
-        doodle: 'apps',
+        mark: { doodle: 'apps' },
         projects: [
             { name: 'plyr.fm', href: 'https://plyr.fm', what: 'music streaming on atproto', icon: '/work-icons/plyr.png' },
             { name: 'typeahead', href: 'https://typeahead.waow.tech', what: 'account search API for atproto', icon: '/work-icons/typeahead.svg' },
@@ -85,10 +87,14 @@ function useFastmcpDownloads(): string | null | undefined {
     return downloads;
 }
 
-function SectionHead({ label, doodle }: { label: string; doodle: keyof typeof DOODLES }) {
+function SectionHead({ label, mark }: { label: string; mark: Group['mark'] }) {
     return (
         <div className="work-section-head">
-            <Doodle doodle={DOODLES[doodle]} className="work-doodle" />
+            {'logo' in mark ? (
+                <img src={mark.logo} alt="" className="work-doodle work-logo" width={68} height={68} />
+            ) : (
+                <Doodle doodle={DOODLES[mark.doodle]} className="work-doodle" />
+            )}
             <h2>{label}</h2>
         </div>
     );
@@ -162,7 +168,7 @@ export default function Work() {
 
             {GROUPS.map((group) => (
                 <section key={group.label} className="work-group" aria-label={group.label}>
-                    <SectionHead label={group.label} doodle={group.doodle} />
+                    <SectionHead label={group.label} mark={group.mark} />
                     <ul className="work-rows">
                         {group.projects.map((project) => (
                             <Row key={project.name} project={project} />
@@ -172,7 +178,7 @@ export default function Work() {
             ))}
 
             <section className="work-group" aria-label="talks">
-                <SectionHead label="talks" doodle="talks" />
+                <SectionHead label="talks" mark={{ doodle: 'talks' }} />
                 <ul className="work-rows">
                     <Row
                         project={{
