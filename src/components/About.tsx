@@ -183,7 +183,7 @@ export default function About() {
                     </li>
                     <li>
                         <a
-                            href="https://tangled.org/@zzstoatzz.io"
+                            href="https://tangled.org/zzstoatzz.io"
                             target="_blank"
                             rel="noopener noreferrer"
                         >

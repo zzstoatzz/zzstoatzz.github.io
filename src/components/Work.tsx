@@ -199,7 +199,7 @@ export default function Work() {
                     github
                 </a>{' '}
                 ·{' '}
-                <a href="https://tangled.org/@zzstoatzz.io" {...external('https://')}>
+                <a href="https://tangled.org/zzstoatzz.io" {...external('https://')}>
                     tangled
                 </a>{' '}
                 ·{' '}
