@@ -3,9 +3,10 @@ import Doodle from './Doodle';
 import { DOODLES } from '../utils/doodles';
 import { compact, DOWNLOADS_URL, recentDownloads } from '../utils/fastmcpStats';
 
-// the /work page. each project gets a little doodl-style drawing (utils/doodles).
-// the one number on the page, fastmcp's downloads, loads live in the browser and
-// is left out if the fetch fails; nothing is written into this file.
+// the /work page. each section gets a little doodl-style drawing (utils/doodles);
+// projects that have their own favicon show it (public/work-icons). the one number
+// on the page, fastmcp's downloads, loads live in the browser and is left out if
+// the fetch fails; nothing is written into this file.
 
 interface Project {
     name: string;
@@ -13,16 +14,20 @@ interface Project {
     what: string;
     // a short tail: where it runs, or what it's written in
     meta?: string;
+    // the project's own favicon, under public/work-icons
+    icon?: string;
 }
 
 interface Group {
     label: string;
+    doodle: keyof typeof DOODLES;
     projects: Project[];
 }
 
 const GROUPS: Group[] = [
     {
         label: 'python',
+        doodle: 'python',
         projects: [
             { name: 'mdxify', href: 'https://github.com/zzstoatzz/mdxify', what: 'API reference docs from python modules', meta: 'fastmcp + prefect docs' },
             { name: 'pretty-mod', href: 'https://github.com/zzstoatzz/pretty-mod', what: 'module tree explorer for LLMs and humans', meta: 'rust core' },
@@ -32,6 +37,7 @@ const GROUPS: Group[] = [
     },
     {
         label: 'zig · atproto',
+        doodle: 'atproto',
         projects: [
             { name: 'zat', href: 'https://tangled.org/zat.dev/zat', what: 'atproto building blocks for zig', meta: 'passes the interop tests' },
             { name: 'zds', href: 'https://tangled.org/zat.dev/zds', what: 'a personal data server', meta: 'pds.zat.dev' },
@@ -41,6 +47,7 @@ const GROUPS: Group[] = [
     },
     {
         label: 'zig · tooling',
+        doodle: 'tooling',
         projects: [
             { name: 'hegel-zig', href: 'https://tangled.org/zzstoatzz.io/hegel-zig', what: 'property testing and deterministic simulation', meta: 'fuzzes zat, zds, plyr.fm' },
             { name: 'mcp', href: 'https://tangled.org/zzstoatzz.io/mcp', what: 'MCP server and client for zig' },
@@ -51,10 +58,11 @@ const GROUPS: Group[] = [
     },
     {
         label: 'things people use',
+        doodle: 'apps',
         projects: [
-            { name: 'plyr.fm', href: 'https://plyr.fm', what: 'music streaming on atproto' },
-            { name: 'typeahead', href: 'https://typeahead.waow.tech', what: 'account search API for atproto' },
-            { name: 'pub search', href: 'https://pub-search.waow.tech', what: 'search writing across atproto' },
+            { name: 'plyr.fm', href: 'https://plyr.fm', what: 'music streaming on atproto', icon: '/work-icons/plyr.png' },
+            { name: 'typeahead', href: 'https://typeahead.waow.tech', what: 'account search API for atproto', icon: '/work-icons/typeahead.svg' },
+            { name: 'pub search', href: 'https://pub-search.waow.tech', what: 'search writing across atproto', icon: '/work-icons/pub-search.svg' },
         ],
     },
 ];
@@ -77,13 +85,24 @@ function useFastmcpDownloads(): string | null | undefined {
     return downloads;
 }
 
+function SectionHead({ label, doodle }: { label: string; doodle: keyof typeof DOODLES }) {
+    return (
+        <div className="work-section-head">
+            <Doodle doodle={DOODLES[doodle]} className="work-doodle" />
+            <h2>{label}</h2>
+        </div>
+    );
+}
+
 function Row({ project }: { project: Project }) {
     return (
         <li>
             <a href={project.href} className="work-row" {...external(project.href)}>
-                <Doodle doodle={DOODLES[project.name]} className="work-doodle" />
                 <span className="work-row-text">
-                    <b>{project.name}</b>
+                    <b>
+                        {project.icon && <img src={project.icon} alt="" className="work-icon" width={16} height={16} />}
+                        {project.name}
+                    </b>
                     <span>{project.what}</span>
                     {project.meta && <small>{project.meta}</small>}
                 </span>
@@ -107,7 +126,7 @@ export default function Work() {
 
             <section className="work-big" aria-label="fastmcp and prefect">
                 <article className="work-feature">
-                    <Doodle doodle={DOODLES.fastmcp} className="work-feature-doodle" />
+                    <img src="/work-icons/fastmcp.svg" alt="" className="work-feature-icon" width={56} height={56} />
                     <div className="work-feature-text">
                         <a href="https://github.com/PrefectHQ/fastmcp" className="work-feature-name" {...external('https://')}>
                             fastmcp
@@ -130,7 +149,7 @@ export default function Work() {
                 </article>
 
                 <article className="work-feature">
-                    <Doodle doodle={DOODLES.prefect} className="work-feature-doodle" />
+                    <img src="/work-icons/prefect.svg" alt="" className="work-feature-icon" width={56} height={56} />
                     <div className="work-feature-text">
                         <a href="https://github.com/PrefectHQ/prefect" className="work-feature-name" {...external('https://')}>
                             prefect
@@ -143,7 +162,7 @@ export default function Work() {
 
             {GROUPS.map((group) => (
                 <section key={group.label} className="work-group" aria-label={group.label}>
-                    <span className="about-find-label">{group.label}</span>
+                    <SectionHead label={group.label} doodle={group.doodle} />
                     <ul className="work-rows">
                         {group.projects.map((project) => (
                             <Row key={project.name} project={project} />
@@ -153,13 +172,13 @@ export default function Work() {
             ))}
 
             <section className="work-group" aria-label="talks">
-                <span className="about-find-label">talks</span>
+                <SectionHead label="talks" doodle="talks" />
                 <ul className="work-rows">
                     <Row
                         project={{
-                            name: 'talks',
+                            name: 'MCP events',
                             href: '/talks/mcp-events/',
-                            what: 'MCP events: poll, push and webhooks for MCP servers',
+                            what: 'poll, push and webhooks for MCP servers',
                             meta: 'FastMCP SF · dec 2026',
                         }}
                     />

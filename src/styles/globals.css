@@ -377,23 +377,16 @@
 
 @utility work-feature {
   display: grid;
-  grid-template-columns: clamp(5.5rem, 22vw, 8.5rem) minmax(0, 1fr);
-  gap: 1.25rem;
-  align-items: center;
-
-  &:hover .work-feature-doodle {
-    transform: rotate(-4deg) scale(1.04);
-  }
+  grid-template-columns: 3.5rem minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
 }
 
-@utility work-feature-doodle {
-  width: 100%;
-  height: auto;
-  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
-
-  @media (prefers-reduced-motion: reduce) {
-    transition: none;
-  }
+@utility work-feature-icon {
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 14px;
+  margin-top: 0.2rem;
 }
 
 @utility work-feature-text {
@@ -452,40 +445,65 @@
 @utility work-group {
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
+  gap: 0.5rem;
+
+  &:hover .work-doodle {
+    transform: rotate(-6deg) scale(1.06);
+  }
+}
+
+@utility work-section-head {
+  /* a doodle and the section's name, like the atproto-docs section cards */
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+
+  & h2 {
+    color: #f0f1ec;
+    font-size: 1.05rem;
+    font-weight: 500;
+  }
+}
+
+@utility work-doodle {
+  width: 4.25rem;
+  height: 4.25rem;
+  flex: 0 0 auto;
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
 }
 
 @utility work-rows {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
-  gap: 0.35rem 1.5rem;
+  gap: 0.15rem 1.5rem;
+  padding-left: 5rem;
+
+  @media (max-width: 34rem) {
+    padding-left: 0;
+  }
 }
 
 @utility work-row {
-  display: grid;
-  grid-template-columns: 3.25rem minmax(0, 1fr);
-  gap: 0.85rem;
-  align-items: center;
+  display: block;
   padding: 0.35rem 0;
   text-decoration: none;
-
-  &:hover .work-doodle {
-    transform: rotate(-6deg) scale(1.08);
-  }
 
   &:hover b {
     color: #64ffda;
   }
 }
 
-@utility work-doodle {
-  width: 100%;
-  height: auto;
-  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
-
-  @media (prefers-reduced-motion: reduce) {
-    transition: none;
-  }
+@utility work-icon {
+  display: inline-block;
+  width: 1rem;
+  height: 1rem;
+  margin-right: 0.45rem;
+  border-radius: 4px;
+  vertical-align: -0.15rem;
 }
 
 @utility work-row-text {
