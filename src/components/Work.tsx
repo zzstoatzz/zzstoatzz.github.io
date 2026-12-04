@@ -32,7 +32,6 @@ const GROUPS: Group[] = [
         mark: { logo: '/work-icons/python.svg' },
         projects: [
             { name: 'mdxify', href: 'https://github.com/zzstoatzz/mdxify', what: 'API reference docs from python modules', meta: 'fastmcp + prefect docs' },
-            { name: 'pretty-mod', href: 'https://github.com/zzstoatzz/pretty-mod', what: 'module tree explorer for LLMs and humans', meta: 'rust core' },
             { name: 'raggy', href: 'https://github.com/zzstoatzz/raggy', what: 'scrape the web into vector stores' },
             { name: 'pdsx', href: 'https://github.com/zzstoatzz/pdsx', what: 'CLI for atproto record operations' },
         ],
@@ -54,7 +53,7 @@ const GROUPS: Group[] = [
             { name: 'hegel-zig', href: 'https://tangled.org/zzstoatzz.io/hegel-zig', what: 'property testing and deterministic simulation', meta: 'fuzzes zat, zds, plyr.fm' },
             { name: 'mcp', href: 'https://tangled.org/zzstoatzz.io/mcp', what: 'MCP server and client for zig' },
             { name: 'fastmzp', href: 'https://tangled.org/zzstoatzz.io/fastmzp', what: 'the fastmcp-style layer on top' },
-            { name: 'publex', href: 'https://tangled.org/zzstoatzz.io/publex', what: 'lexicon compatibility checks in CI' },
+            { name: 'prefect server', href: 'https://prefect-server.waow.tech', what: 'the prefect workflow server, rewritten in zig', meta: 'runs the jobs behind all of this' },
             { name: 'pmdeflate', href: 'https://tangled.org/zzstoatzz.io/pmdeflate', what: 'websocket compression, pure zig' },
         ],
     },
@@ -65,6 +64,9 @@ const GROUPS: Group[] = [
             { name: 'plyr.fm', href: 'https://plyr.fm', what: 'music streaming on atproto', icon: '/work-icons/plyr.png' },
             { name: 'typeahead', href: 'https://typeahead.waow.tech', what: 'account search API for atproto', icon: '/work-icons/typeahead.svg' },
             { name: 'pub search', href: 'https://pub-search.waow.tech', what: 'search writing across atproto', icon: '/work-icons/pub-search.svg' },
+            { name: 'doodl', href: 'https://doodl.waow.tech', what: 'draw, save to your account, draw together live' },
+            { name: 'find-bufo', href: 'https://find-bufo.com', what: 'search the bufo emoji by meaning' },
+            { name: 'mcp-atlas', href: 'https://mcp.waow.tech', what: 'a directory of MCP servers, published by their maintainers' },
         ],
     },
 ];
@@ -201,8 +203,8 @@ export default function Work() {
                     tangled
                 </a>{' '}
                 ·{' '}
-                <a href="https://nate.tngl.io/timeline/" {...external('https://')}>
-                    everything over time ↗
+                <a href="https://nate.tngl.io/" {...external('https://')}>
+                    every project, live ↗
                 </a>
             </p>
         </main>
