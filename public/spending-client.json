@@ -1,0 +1,18 @@
+{
+  "client_id": "https://zzstoatzz.io/spending-client.json",
+  "client_name": "Private spending",
+  "redirect_uris": [
+    "https://heavypad.tailb660b6.ts.net:9147/callback"
+  ],
+  "scope": "atproto space:io.zzstoatzz.spending.space?authority=self&skey=private-ledger&collection=io.zzstoatzz.spending.ledger&action=read&action=create&action=update&manage=create&manage=read_self blob:text/plain",
+  "grant_types": [
+    "authorization_code",
+    "refresh_token"
+  ],
+  "response_types": [
+    "code"
+  ],
+  "token_endpoint_auth_method": "none",
+  "application_type": "web",
+  "dpop_bound_access_tokens": true
+}
