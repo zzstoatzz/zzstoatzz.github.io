@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { MailIcon, GithubIcon, BlueskyIcon, TANGLED_DOLLY } from './icons';
+import { MailIcon, GithubIcon, BlueskyIcon, TangledIcon } from './icons';
 import { playHref, type TealPlay } from '../utils/teal';
 
 const DID = 'did:plc:xbtmt2zjwlrfegqvch7fboei';
@@ -183,11 +183,11 @@ export default function About() {
                     </li>
                     <li>
                         <a
-                            href="https://tangled.org/@zzstoatzz.io"
+                            href="https://tangled.org/zzstoatzz.io"
                             target="_blank"
                             rel="noopener noreferrer"
                         >
-                            <img src={TANGLED_DOLLY} alt="" className="about-find-icon" width={16} height={16} />
+                            <TangledIcon className="about-find-icon" width={16} height={16} />
                             <span>tangled</span>
                         </a>
                     </li>
