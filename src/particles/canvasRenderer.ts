@@ -43,11 +43,12 @@ export class CanvasRenderer {
 		if (vertCount === 0) return;
 
 		this.ctx.strokeStyle = settings.CONNECTION_COLOR;
+		this.ctx.lineCap = "round";
 		this.ctx.lineWidth = settings.CONNECTION_WIDTH || 1;
 
 		const linesByOpacity = new Map<number, number[]>();
 		for (let v = 0; v < vertCount; v += 2) {
-			const opacity = Math.round(alpha[v] * 20) / 20;
+			const opacity = Math.round(alpha[v] * 255) / 255;
 			let lines = linesByOpacity.get(opacity);
 			if (!lines) {
 				lines = [];

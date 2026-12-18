@@ -14,7 +14,7 @@ function markRange(attr: THREE.BufferAttribute, count: number) {
 }
 
 type PointsMesh = THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
-type LinesMesh = THREE.LineSegments<THREE.BufferGeometry, THREE.ShaderMaterial>;
+type LinesMesh = THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
 
 // The particle geometry's attribute, as the BufferAttribute this file made it.
 function attr(geo: THREE.BufferGeometry, name: string) {
@@ -39,7 +39,7 @@ export class WebGLParticleRenderer {
 		this.renderer = new THREE.WebGLRenderer({
 			alpha: true,
 			antialias: false,
-			premultipliedAlpha: false,
+			premultipliedAlpha: true,
 		});
 		this.renderer.setSize(width, height);
 		this.renderer.setPixelRatio(window.devicePixelRatio);
@@ -80,30 +80,22 @@ export class WebGLParticleRenderer {
 			vertexShader: `
 				attribute vec3 customColor;
 				attribute float size;
-				varying vec3 vColor;
+				varying vec3 vColor; varying float radius;
 				uniform float pixelRatio;
 				void main() {
 					vColor = customColor;
-					gl_PointSize = size * 2.0 * pixelRatio;
+					radius = size * pixelRatio; gl_PointSize = ceil(2.0 * radius + 2.0);
 					gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 				}
 			`,
 			fragmentShader: `
-				varying vec3 vColor;
+				varying vec3 vColor; varying float radius;
 				void main() {
-					// gl_PointCoord goes 0..1 across the point; remap to -1..1.
-					vec2 cxy = 2.0 * gl_PointCoord - 1.0;
-					float r2 = dot(cxy, cxy);
-					if (r2 > 1.0) discard;
-					float r = sqrt(r2);
-
-					// Hairline antialiased edge; fully opaque across the rest of the disc.
-					float alpha = 1.0 - smoothstep(0.92, 1.0, r);
-
-					// Gentle inner lift — keeps the bubble feel without making a
-					// bright dot that aliases at small sizes.
-					float core = 1.0 - smoothstep(0.0, 0.9, r);
-					vec3 finalColor = vColor + vec3(core * 0.08);
+					float d = length(gl_PointCoord - 0.5) * ceil(2.0 * radius + 2.0);
+						float r = max(radius, 0.5);
+						float alpha = (1.0 - smoothstep(r-0.55, r+0.55, d)) * min(1.0,4.0*radius*radius);
+						float core = 1.0-smoothstep(0.0,0.9*r,d);
+						vec3 finalColor = vColor + vec3(core * 0.08);
 
 					gl_FragColor = vec4(finalColor, alpha);
 				}
@@ -120,53 +112,59 @@ export class WebGLParticleRenderer {
 	}
 
 	_initConnections() {
-		const geo = new THREE.BufferGeometry();
-
-		const positions = new Float32Array(MAX_CONNECTIONS * 2 * 3);
-		const alphas = new Float32Array(MAX_CONNECTIONS * 2);
-		const endpointColors = new Float32Array(MAX_CONNECTIONS * 2 * 3);
-
-		geo.setAttribute("position", new THREE.BufferAttribute(positions, 3).setUsage(THREE.DynamicDrawUsage));
-		geo.setAttribute("alpha", new THREE.BufferAttribute(alphas, 1).setUsage(THREE.DynamicDrawUsage));
-		geo.setAttribute("endpointColor", new THREE.BufferAttribute(endpointColors, 3).setUsage(THREE.DynamicDrawUsage));
-		geo.setDrawRange(0, 0);
-
-		// Connections blend each endpoint's particle color with the base connection tint —
-		// reads as "energy between bubbles" rather than a flat lattice.
+		const geo = new THREE.InstancedBufferGeometry();
+		geo.setAttribute("position", new THREE.Float32BufferAttribute([0, -1, 0, 1, -1, 0, 0, 1, 0, 1, 1, 0], 3));
+		geo.setIndex([0, 1, 2, 2, 1, 3]);
+		for (const [name, stride] of [
+			["point", 3],
+			["tint", 3],
+			["opacityPair", 1],
+		] as const) {
+			const data = new THREE.InstancedInterleavedBuffer(new Float32Array(MAX_CONNECTIONS * 2 * stride), 2 * stride);
+			data.setUsage(THREE.DynamicDrawUsage);
+			geo.setAttribute(name + "A", new THREE.InterleavedBufferAttribute(data, stride, 0));
+			geo.setAttribute(name + "B", new THREE.InterleavedBufferAttribute(data, stride, stride));
+		}
+		geo.instanceCount = 0;
 		const material = new THREE.ShaderMaterial({
 			uniforms: {
-				connectionColor: { value: new THREE.Vector3(0.392, 1.0, 0.855) },
-				tintAmount: { value: 0.7 },
+				connectionColor: { value: new THREE.Vector3() },
 				coverage: { value: 1 },
+				dpr: { value: this.renderer.getPixelRatio() },
 			},
 			vertexShader: `
-				attribute float alpha;
-				attribute vec3 endpointColor;
-				varying float vAlpha;
-				varying vec3 vColor;
-				uniform vec3 connectionColor;
-				uniform float tintAmount;
-				uniform float coverage;
-				void main() {
-					vAlpha = alpha * coverage;
-					vColor = mix(connectionColor, endpointColor, tintAmount);
-					gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-				}
-			`,
+                attribute vec3 pointA, pointB, tintA, tintB;
+                attribute float opacityPairA;
+                uniform float coverage,dpr;
+                uniform vec3 connectionColor;
+                varying vec2 local,dims;
+                varying vec4 rgba;
+                void main(){
+						vec2 delta=pointB.xy-pointA.xy;
+						float len=max(length(delta),0.0001);
+						vec2 axis=delta/len;
+						dims=vec2(len*dpr,coverage*0.5);
+						float extent=dims.y+0.5;
+						local=vec2(mix(-extent,dims.x+extent,position.x),position.y*extent);
+						vec2 pt=pointA.xy+(axis*local.x+vec2(-axis.y,axis.x)*local.y)/dpr;
+						gl_Position=projectionMatrix*modelViewMatrix*vec4(pt,0.0,1.0);
+						rgba=vec4(mix(connectionColor,mix(tintA,tintB,position.x),0.55),opacityPairA);
+                }`,
 			fragmentShader: `
-				varying float vAlpha;
-				varying vec3 vColor;
-				void main() {
-					gl_FragColor = vec4(vColor, vAlpha);
-				}
-			`,
+                varying vec2 local,dims;
+                varying vec4 rgba;
+                void main(){
+						float d=length(vec2(local.x-clamp(local.x,0.0,dims.x),local.y));
+						gl_FragColor=vec4(rgba.rgb,rgba.a*clamp(dims.y+0.5-d,0.0,min(1.0,2.0*dims.y)));
+                }`,
 			transparent: true,
 			depthTest: false,
 			depthWrite: false,
-			blending: THREE.AdditiveBlending,
+			side: THREE.DoubleSide,
+			forceSinglePass: true,
 		});
-
-		this.connectionsMesh = new THREE.LineSegments(geo, material);
+		this.connectionsMesh = new THREE.Mesh(geo, material);
+		this.connectionsMesh.frustumCulled = false;
 		this.connectionsMesh.renderOrder = 0;
 		this.scene.add(this.connectionsMesh);
 	}
@@ -209,8 +207,8 @@ export class WebGLParticleRenderer {
 	) {
 		const geo = this.connectionsMesh.geometry;
 
+		geo.instanceCount = vertCount / 2;
 		if (vertCount === 0) {
-			geo.setDrawRange(0, 0);
 			return;
 		}
 
@@ -222,20 +220,19 @@ export class WebGLParticleRenderer {
 		);
 		this.connectionsMesh.material.uniforms.coverage.value = lineCoverage(settings);
 
-		const posArr = attr(geo, "position").array;
-		const alphaArr = attr(geo, "alpha").array;
-		const colArr = attr(geo, "endpointColor").array;
-
-		posArr.set(connPos.subarray(0, vertCount * 3));
-		alphaArr.set(connAlpha.subarray(0, vertCount));
-		colArr.set(connColor.subarray(0, vertCount * 3));
-
-		markRange(attr(geo, "position"), vertCount * 3);
-		markRange(attr(geo, "alpha"), vertCount);
-		markRange(attr(geo, "endpointColor"), vertCount * 3);
-		geo.setDrawRange(0, vertCount);
+		for (const [name, src] of [
+			["pointA", connPos],
+			["tintA", connColor],
+			["opacityPairA", connAlpha],
+		] as const) {
+			const data = (geo.getAttribute(name) as THREE.InterleavedBufferAttribute).data;
+			const n = geo.instanceCount * data.stride;
+			data.array.set(src.subarray(0, n));
+			data.clearUpdateRanges();
+			data.addUpdateRange(0, n);
+			data.needsUpdate = true;
+		}
 	}
-
 	render() {
 		this.renderer.render(this.scene, this.camera);
 	}

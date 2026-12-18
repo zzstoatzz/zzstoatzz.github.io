@@ -51,7 +51,7 @@ export interface Range<T> {
 
 export const RANGES: { [K in SettingKey]: Range<Settings[K]> } = {
 	PARTICLE_COUNT: { min: 50, max: 15000, step: 50, default: 1500 },
-	AVERAGE_PARTICLE_SIZE: { min: 1, max: 6, step: 0.1, default: 1.5 },
+	AVERAGE_PARTICLE_SIZE: { min: 0, max: 6, step: 0.01, default: 1.5 },
 	DRAG: { min: 0, max: 0.2, step: 0.005, default: 0.01 },
 	EXPLOSION_RADIUS: { min: 50, max: 500, step: 10, default: 250 },
 	EXPLOSION_FORCE: { min: 0, max: 7.5, step: 0.05, default: 0.5 },
@@ -80,8 +80,8 @@ export const DEFAULT_SETTINGS = Object.fromEntries(
 ) as unknown as Settings;
 
 // Randomized particle size
-export const MIN_RANDOM_SIZE = 0.5; // absolute minimum radius
-export const MAX_RANDOM_SIZE = 10.0; // absolute maximum radius
+export const MIN_RANDOM_SIZE = 0; // absolute minimum radius
+export const MAX_RANDOM_SIZE = 32.0; // absolute maximum radius
 export const SIZE_VARIATION_FACTOR = 0.6; // size varies +/- 60% from the average
 
 // Particle color presets
@@ -112,9 +112,7 @@ export function hexToRgb(hex: string): Rgb {
 export const PARTICLE_RGB = PARTICLE_COLORS.map(hexToRgb);
 export const CUSTOM_COLOR = PARTICLE_COLORS.length;
 
-// Lines draw one device pixel wide. CONNECTION_WIDTH (css px) sets how much
-// of that pixel a line covers, so a 0.3 px line shows at 0.3 css px worth of
-// opacity at any pixel ratio, like the 2D canvas's thin strokes.
+// Stroke diameter in device pixels.
 export function lineCoverage(settings: Settings) {
 	return (settings.CONNECTION_WIDTH || 1) * (window.devicePixelRatio || 1);
 }

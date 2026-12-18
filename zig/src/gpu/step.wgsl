@@ -55,6 +55,8 @@ fn inside(sh: Shape, p: vec2f, pad: f32) -> bool {
   let c = cell_xy(p);
   let attr = u.has_attr != 0u;
   let lines_on = u.build_lines != 0u;
+  let loadRatio = 3.14159265 * u.r2 * f32(u.n) / (12.0 * max(1.0, u.w * u.h));
+  let reach = u.r * inverseSqrt(sqrt(1.0 + loadRatio * loadRatio));
   var wanted = 0u;
   let nl = p.x < u.r;
   let nt = p.y < u.r;
@@ -105,7 +107,7 @@ fn inside(sh: Shape, p: vec2f, pad: f32) -> bool {
         if (rnd(&seed) < 0.5 * u.dye_rate * u.dt * 60.0 * length(me.vel - o.vel)) { color = o.color; }
       }
       if (lines_on && j > i) {
-        let al = u.opacity * (1.0 - dist / u.r);
+        let al = u.opacity * (1.0 - smoothstep(0.0, reach, dist));
         if (al > 0.001) {
           wanted++;
           // over budget, keep a subset that's stable per pair (no flicker)

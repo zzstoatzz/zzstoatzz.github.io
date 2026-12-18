@@ -406,7 +406,8 @@ inline fn sweep(p: *Physics, ctx: *const PairCtx, a: u32, lo: u32, hi: u32) void
         // the shown ones. hits are random, so this beats a branch per lane.
         // the buffer stops up to `lanes` lines short so every record fits.
         if (ctx.has_connections and p.conn_verts + 2 * lanes <= max_conn_verts) {
-            const al = opacity * (one - dist * inv_r);
+            const fade = @max(@as(V, @splat(0)), one - dist * inv_r);
+            const al = opacity * fade * fade * (@as(V, @splat(3)) - @as(V, @splat(2)) * fade);
             const show = @select(bool, valid, al > @as(V, @splat(0.001)), valid);
             if (@reduce(.Or, show)) {
                 const al_a: [lanes]K = al;
@@ -517,7 +518,7 @@ fn pairs(p: *Physics) void {
         .dye_scale = s.dye_rate * p.dt * 60,
         .r = @floatCast(r),
         .r2 = @floatCast(r * r),
-        .inv_r = @floatCast(1 / r),
+        .inv_r = @floatCast(1 / p.lineReach()),
         .inv_band = @floatCast(1 / (taper_band * r)),
         .force_scale = @floatCast(s.attract * p.dt),
         .min_dist = @floatCast(s.smoothing_factor * r),
@@ -1014,4 +1015,22 @@ test "dye spreads between particles sliding past each other, not still ones" {
         try std.testing.expectEqual(slide == 0, p.color[0] != p.color[1]);
         try std.testing.expectEqual(slide == 0, p.dyed == 0);
     }
+}
+
+fn lineReach(p: *const Physics) f64 {
+    const s = p.settings;
+    const r = s.interaction_radius;
+    const density = @as(f64, @floatFromInt(p.n)) / @max(1, s.width * s.height);
+    const load = std.math.pi * r * r * density / 12;
+    return r / @sqrt(@sqrt(1 + load * load));
+}
+
+test "dense fields shorten visible edges without changing the force radius" {
+    var p: Physics = .{};
+    p.settings = .{ .interaction_radius = 60, .width = 400, .height = 800 };
+    p.n = 50;
+    try std.testing.expect(p.lineReach() > 59);
+    p.n = 30000;
+    try std.testing.expect(p.lineReach() < 7);
+    try std.testing.expectEqual(@as(f64, 60), p.settings.interaction_radius);
 }

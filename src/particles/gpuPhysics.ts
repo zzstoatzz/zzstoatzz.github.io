@@ -215,14 +215,10 @@ export class GpuPhysics {
 				fragment: { module, entryPoint: fs, targets: [{ format, blend }] },
 				primitive: { topology },
 			});
-		// three.js NormalBlending and AdditiveBlending, premultipliedAlpha: false
+		// Source-over into a premultiplied target for the page compositor.
 		const normal: GPUBlendState = {
 			color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha" },
 			alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha" },
-		};
-		const additive: GPUBlendState = {
-			color: { srcFactor: "src-alpha", dstFactor: "one" },
-			alpha: { srcFactor: "src-alpha", dstFactor: "one" },
 		};
 		const replace: GPUBlendState = {
 			color: { srcFactor: "one", dstFactor: "zero" },
@@ -231,7 +227,7 @@ export class GpuPhysics {
 		const [k, discs, linePipe, blit] = await Promise.all([
 			kernels,
 			draw(render, "vs_disc", "fs_disc", "triangle-strip", "rgba8unorm", normal),
-			draw(render, "vs_line", "fs_line", "line-list", "rgba8unorm", additive),
+			draw(render, "vs_line", "fs_line", "triangle-strip", "rgba8unorm", normal),
 			draw(shader(K.blit), "vs_full", "fs_full", "triangle-list", format, replace),
 		]);
 		return { format, kernels: Object.fromEntries(k) as Record<Kernel, GPUComputePipeline>, discs, linePipe, blit };
@@ -411,7 +407,7 @@ export class GpuPhysics {
 
 		const enc = d.createCommandEncoder();
 		// [vertices per line, lines, 0, 0]: the step appends, clamp caps it
-		d.queue.writeBuffer(this.args, 0, new Uint32Array([2, 0, 0, 0]));
+		d.queue.writeBuffer(this.args, 0, new Uint32Array([4, 0, 0, 0]));
 		const wg = Math.ceil(this.n / WG);
 		if (this.n > 0) {
 			for (let s = 0; s < substeps; s++) {
@@ -438,6 +434,7 @@ export class GpuPhysics {
 		r[0] = this.width;
 		r[1] = this.height;
 		r[2] = lineCoverage(settings);
+		r[3] = this.canvas.width / this.width;
 		r.set(hex(settings.CONNECTION_COLOR), 4);
 		store.palette.forEach((rgb, k) => {
 			if (k < 16) r.set(rgb, 8 + k * 4);

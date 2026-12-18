@@ -5,12 +5,13 @@ import { MIN_RANDOM_SIZE, MAX_RANDOM_SIZE, SIZE_VARIATION_FACTOR, PARTICLE_COLOR
 import type { ParticleStore } from "./particleStore";
 
 // Radius from the average size and the particle's fixed variation factor,
-// clamped to the absolute limits; mass follows the radius.
+// below size one the disc fades away without losing its gravitational pull.
 function setSize(s: ParticleStore, i: number, avg: number) {
 	const variationAmount = s.sizeVar[i] * SIZE_VARIATION_FACTOR;
 	const sizeWithVariation = avg * (1 + variationAmount);
 	s.radius[i] = Math.max(MIN_RANDOM_SIZE, Math.min(MAX_RANDOM_SIZE, sizeWithVariation));
-	s.mass[i] = Math.PI * s.radius[i] * s.radius[i];
+	const physical = Math.max(0.5, Math.max(1, avg) * (1 + variationAmount));
+	s.mass[i] = Math.PI * physical * physical;
 }
 
 // A random color from the mix. Always draws, so the random sequence does not
