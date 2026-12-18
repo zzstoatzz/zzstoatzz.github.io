@@ -86,7 +86,7 @@ export class UIController {
 			settingsIcon.setAttribute("aria-controls", "particle-controls-container");
 			settingsIcon.id = "settings-icon";
 			settingsIcon.className = "settings-icon";
-			settingsIcon.innerHTML = "⚙";
+			settingsIcon.textContent = "⚙\uFE0E";
 			mountOnBody(settingsIcon);
 		}
 

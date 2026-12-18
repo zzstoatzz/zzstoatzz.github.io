@@ -377,16 +377,17 @@
 }
 .settings-icon {
 	position: fixed;
-	top: calc(16px + env(safe-area-inset-top));
-	right: 16px;
-	color: #76f5d6;
+	top: calc(20px + env(safe-area-inset-top, 0px));
+	right: 20px;
+	color: #64ffda;
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	width: 48px;
 	height: 48px;
-	font: 27px system-ui;
-	text-shadow: 0 2px 8px #0008;
+	font: inherit;
+	font-size: 28px;
+	text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
 	z-index: 9998;
 	transition: transform 0.2s;
 }
@@ -406,8 +407,8 @@
 		max-height: min(45dvh, calc(100dvh - 164px - env(safe-area-inset-bottom)));
 	}
 	.settings-icon {
-		top: calc(8px + env(safe-area-inset-top));
-		right: 8px;
+		top: calc(10px + env(safe-area-inset-top, 0px));
+		right: 10px;
 	}
 	.success-message {
 		bottom: auto;
