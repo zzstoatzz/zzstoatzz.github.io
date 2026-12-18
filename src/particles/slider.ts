@@ -28,7 +28,7 @@ export function bindSlider(input: HTMLInputElement, key: SettingKey, value: HTML
 	const { a, b, lo, hi, min, max, position, number, step } = scaleFor(key);
 	const row = input.parentElement!,
 		group = row.parentElement!;
-	const rail = document.createElement("div");
+	const rail = input.ownerDocument.createElement("div");
 	rail.className = "rail";
 	rail.setAttribute("aria-hidden", "true");
 	row.append(rail);
@@ -37,7 +37,7 @@ export function bindSlider(input: HTMLInputElement, key: SettingKey, value: HTML
 		const edge = side < 0 ? a : b;
 		if (edge === 0 || edge === 1) continue;
 		for (let i = 0; i <= 9; i++) {
-			const tick = document.createElement("i");
+			const tick = input.ownerDocument.createElement("i");
 			tick.style.left = 100 * (edge + side * (side < 0 ? a : 1 - b) * (1 - (1 - i / 9) ** 1.35)) + "%";
 			tick.style.height = (i === 0 ? 14 : i % 3 === 0 ? 9 : 6) + "px";
 			tick.style.opacity = String(i === 0 ? 0.9 : 0.32 + 0.045 * i);
@@ -66,8 +66,9 @@ export function bindSlider(input: HTMLInputElement, key: SettingKey, value: HTML
 
 	input.oninput = () => apply(+input.value);
 	let hold: number | undefined;
-	let id = -1,
-		origin = 0,
+	// WebKit touch identifiers can be negative. Only null means idle.
+	let id: number | null = null;
+	let origin = 0,
 		offset = 0,
 		goal = 0,
 		x = 0,
@@ -79,7 +80,7 @@ export function bindSlider(input: HTMLInputElement, key: SettingKey, value: HTML
 		drag = false;
 	function follow(now: number) {
 		frame = 0;
-		if (id < 0 || !row.isConnected) return;
+		if (id === null || !row.isConnected) return;
 		const dt = clamp(now - last, 0, 65);
 		last = now;
 		const side = goal > b ? 1 : goal < a ? -1 : 0;
@@ -104,7 +105,7 @@ export function bindSlider(input: HTMLInputElement, key: SettingKey, value: HTML
 	function aim(clientX: number) {
 		const r = rail.getBoundingClientRect();
 		goal = clamp((clientX - r.left) / r.width - offset);
-		cancelAnimationFrame(frame);
+		if (frame) cancelAnimationFrame(frame);
 		follow(performance.now());
 	}
 	row.onpointerdown = (e) => {
@@ -129,7 +130,7 @@ export function bindSlider(input: HTMLInputElement, key: SettingKey, value: HTML
 			aim(startX);
 		} else if (startX > r.left + b * r.width || startX < r.left + a * r.width) {
 			hold = window.setTimeout(() => {
-				if (id >= 0 && !drag) {
+				if (id !== null && !drag) {
 					drag = true;
 					aim(startX);
 				}
@@ -143,9 +144,9 @@ export function bindSlider(input: HTMLInputElement, key: SettingKey, value: HTML
 		aim(e.clientX);
 	};
 	function end() {
-		id = -1;
+		id = null;
 		clearTimeout(hold);
-		cancelAnimationFrame(frame);
+		if (frame) cancelAnimationFrame(frame);
 		row.style.removeProperty("--pull");
 		group.classList.remove("tracking");
 	}
@@ -172,7 +173,7 @@ export function bindSlider(input: HTMLInputElement, key: SettingKey, value: HTML
 			PageDown: current - 10 * step,
 			Escape: origin,
 		};
-		if (!(e.key in moves) || (e.key === "Escape" && id < 0)) return;
+		if (!(e.key in moves) || (e.key === "Escape" && id === null)) return;
 		e.preventDefault();
 		end();
 		apply(moves[e.key]);
