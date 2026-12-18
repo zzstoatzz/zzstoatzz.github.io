@@ -43,6 +43,8 @@ export type SettingKey = keyof Settings;
 export interface Range<T> {
 	min?: number;
 	max?: number;
+	// The ordinary rail ends at this magnitude. Links accept the full min/max.
+	shoulder?: number;
 	step?: number;
 	default: T;
 	// the only values a string setting may take
@@ -50,27 +52,27 @@ export interface Range<T> {
 }
 
 export const RANGES: { [K in SettingKey]: Range<Settings[K]> } = {
-	PARTICLE_COUNT: { min: 50, max: 15000, step: 50, default: 1500 },
-	AVERAGE_PARTICLE_SIZE: { min: 0, max: 6, step: 0.01, default: 1.5 },
-	DRAG: { min: 0, max: 0.2, step: 0.005, default: 0.01 },
-	EXPLOSION_RADIUS: { min: 50, max: 500, step: 10, default: 250 },
-	EXPLOSION_FORCE: { min: 0, max: 7.5, step: 0.05, default: 0.5 },
-	ATTRACT: { min: -1000, max: 1000, step: 1, default: -100 },
-	GRAVITY: { min: -25, max: 25, step: 0.5, default: 0 },
+	PARTICLE_COUNT: { min: 50, max: 30000, shoulder: 15000, step: 50, default: 1500 },
+	AVERAGE_PARTICLE_SIZE: { min: 0, max: 20, shoulder: 6, step: 0.01, default: 1.5 },
+	DRAG: { min: 0, max: 0.8, shoulder: 0.2, step: 0.005, default: 0.01 },
+	EXPLOSION_RADIUS: { min: 50, max: 1500, shoulder: 500, step: 10, default: 250 },
+	EXPLOSION_FORCE: { min: 0, max: 30, shoulder: 7.5, step: 0.05, default: 0.5 },
+	ATTRACT: { min: -4000, max: 4000, shoulder: 1000, step: 1, default: -100 },
+	GRAVITY: { min: -100, max: 100, shoulder: 25, step: 0.5, default: 0 },
 	ELASTICITY: { min: 0.1, max: 1.0, step: 0.05, default: 0.8 },
 	INTERACTION_RADIUS: { min: 10, max: 300, step: 5, default: 60 },
 	SMOOTHING_FACTOR: { min: 0.01, max: 0.3, step: 0.01, default: 0.13 },
-	CONNECTION_OPACITY: { min: 0, max: 0.5, step: 0.01, default: 0.05 },
+	CONNECTION_OPACITY: { min: 0, max: 1, shoulder: 0.5, step: 0.01, default: 0.05 },
 	CONNECTION_COLOR: { default: "#64ffda" },
-	CONNECTION_WIDTH: { min: 0.1, max: 2, step: 0.1, default: 0.3 },
+	CONNECTION_WIDTH: { min: 0.1, max: 8, shoulder: 2, step: 0.1, default: 0.3 },
 	PARTICLE_COLOR: { default: "#64ffda" },
 	PARTICLE_SINGLE_COLOR: { default: false },
 	ENABLE_VORTEX_FORCE: { default: false },
 	SHAPES: { default: "" },
 	COLOR_MODE: { default: "off", options: COLOR_MODES },
-	SPECIES_FORCE: { min: 0, max: 0.3, step: 0.005, default: 0.12 },
+	SPECIES_FORCE: { min: 0, max: 1.2, shoulder: 0.3, step: 0.005, default: 0.12 },
 	SPECIES_SEED: { min: 0, max: SPECIES_SEEDS - 1, step: 1, default: 1 },
-	DYE_SPREAD: { min: 0, max: 0.2, step: 0.005, default: 0.02 },
+	DYE_SPREAD: { min: 0, max: 0.8, shoulder: 0.2, step: 0.005, default: 0.02 },
 };
 
 export const SETTING_KEYS = Object.keys(RANGES) as SettingKey[];

@@ -1,6 +1,7 @@
 // The settings panel: a gear icon that opens sliders, color pickers and
 // toggles for every setting, plus reset/share and the shape tools. Styles are
 // in particles.css.
+import { bindSlider } from "./slider";
 import type { ColorMode, SettingKey, Settings } from "./config";
 import { COLOR_MODES, RANGES, SPECIES_DRAG } from "./config";
 import type { ParticleSystem } from "./particleSystem";
@@ -10,6 +11,7 @@ import { PresetPanel } from "./presetPanel";
 
 // the few settings whose key names read badly; the rest use the key itself
 const LABELS: Partial<Record<SettingKey, string>> = {
+	AVERAGE_PARTICLE_SIZE: "particle size",
 	EXPLOSION_FORCE: "touch force",
 	EXPLOSION_RADIUS: "touch radius",
 	SMOOTHING_FACTOR: "softening",
@@ -30,12 +32,11 @@ function slider(key: SettingKey, mode?: ColorMode) {
 	const range = RANGES[key];
 	const label = LABELS[key] ?? key.toLowerCase().replace(/_/g, " ");
 	return `
-		<div class="control-group"${mode ? ` data-mode="${mode}"` : ""}>
-			<label for="${key}">${label}</label>
+		<div class="control-group range"${mode ? ` data-mode="${mode}"` : ""}>
+			<div class="range-head"><label for="${key}">${label}</label><span id="${key}_VALUE" class="value-display"></span></div>
 			<div class="slider-row">
 				<input type="range" id="${key}" class="slider-input"
 					min="${range.min}" max="${range.max}" step="${range.step}" value="${range.default}">
-				<span id="${key}_VALUE" class="value-display">${range.default}</span>
 			</div>
 		</div>
 	`;
@@ -44,6 +45,7 @@ function slider(key: SettingKey, mode?: ColorMode) {
 type SettingChange = <K extends SettingKey>(key: K, value: Settings[K]) => void;
 
 export class UIController {
+	private sliders = new Map<SettingKey, (n: number) => void>();
 	private particleControls: HTMLElement | null = null;
 	private settingsIcon: HTMLElement | null = null;
 	readonly presets: PresetPanel;
@@ -73,12 +75,15 @@ export class UIController {
 			
 			// Create success message div for notifications
 			const successMsg = document.createElement("div");
+			successMsg.setAttribute("role", "status");
 			successMsg.id = "success-message";
 			successMsg.className = "success-message";
 			mountOnBody(successMsg);
 			
 			// Create always visible settings icon
-			const settingsIcon = document.createElement("div");
+			const settingsIcon = document.createElement("button");
+			settingsIcon.setAttribute("aria-label", "particle settings");
+			settingsIcon.setAttribute("aria-controls", "particle-controls-container");
 			settingsIcon.id = "settings-icon";
 			settingsIcon.className = "settings-icon";
 			settingsIcon.innerHTML = "⚙";
@@ -86,6 +91,12 @@ export class UIController {
 		}
 
 		this.particleControls = document.querySelector<HTMLElement>(".particle-controls");
+		this.particleControls?.addEventListener("keydown", (event) => {
+			if (event.key === "Escape" && !event.defaultPrevented) {
+				this.hideControlPanel();
+				this.settingsIcon?.focus();
+			}
+		});
 		this.settingsIcon = document.getElementById("settings-icon");
 
 		// Start with controls hidden
@@ -96,19 +107,19 @@ export class UIController {
 
 	generateControlsTemplate() {
 		return `
-			<div class="particle-controls">
+			<div class="particle-controls" role="region" aria-label="particle settings">
 				<div class="control-header">
 					<h3>particle settings</h3>
-					<button id="configToggle" class="toggle-button">×</button>
+					<button id="resetDefaults">reset</button>
+					<button id="configToggle" aria-label="close settings">×</button>
 				</div>
 				<div id="controlsContent" class="control-content">
 					${this.generateControlGroups()}
-					<div class="button-row">
-						<button id="resetDefaults" class="button">reset</button>
-						<button id="generateShareLink" class="button">share</button>
-						<button id="startTour" class="button">tour</button>
-					</div>
 					${PresetPanel.template()}
+				</div>
+				<div class="panel-actions">
+					<button id="startTour" class="button">tour</button>
+					<button id="generateShareLink" class="button">copy link</button>
 				</div>
 			</div>
 		`;
@@ -132,7 +143,7 @@ export class UIController {
 			html += `
 				<div class="control-section">
 					<button type="button" class="section-toggle" data-section="${category}" aria-expanded="${open}">
-						<span class="chevron">▶</span>${category}
+						<span class="chevron" aria-hidden="true"></span>${category}
 					</button>
 					<div class="section-body${open ? ' open' : ''}" data-section-body="${category}">
 			`;
@@ -189,7 +200,7 @@ export class UIController {
 		return `
 			<div class="control-section">
 				<button type="button" class="section-toggle" data-section="shapes" aria-expanded="false">
-					<span class="chevron">▶</span>shapes
+					<span class="chevron" aria-hidden="true"></span>shapes
 				</button>
 				<div class="section-body" data-section-body="shapes">
 					<p class="section-note">solid obstacles the particles have to flow around.</p>
@@ -207,7 +218,7 @@ export class UIController {
 		return `
 			<div class="control-section">
 				<button type="button" class="section-toggle" data-section="experimental" aria-expanded="false">
-					<span class="chevron">▶</span>experimental
+					<span class="chevron" aria-hidden="true"></span>experimental
 				</button>
 				<div class="section-body" data-section-body="experimental">
 					<div class="button-row mode-row" role="radiogroup" aria-label="color mode" style="margin-top: 0;">
@@ -225,40 +236,12 @@ export class UIController {
 	}
 
 	bindEvents() {
-		// Get all settings sliders and add direct event listeners
-		// Scoped to the panel: other components (the shape dock) also put
-		// inputs in the document, and a bare selector would hijack them.
-		const allRangeInputs = document.querySelectorAll<HTMLInputElement>('.particle-controls input[type="range"]');
-		
-		for (const input of allRangeInputs) {
-			// Extract key from ID
+		for (const input of document.querySelectorAll<HTMLInputElement>(".particle-controls .slider-input")) {
 			const key = input.id as SettingKey;
-			if (!key) continue;
-
-			const handleChange = () => {
-				const value = Number.parseFloat(newInput.value);
-				if (Number.isNaN(value)) return;
-				this.onSettingChange(key, value);
-
-				const valueDisplay = document.getElementById(`${key}_VALUE`);
-				if (valueDisplay) valueDisplay.textContent = value.toString();
-			};
-
-			// Remove existing handlers by cloning
-			const newInput = input.cloneNode(true) as HTMLInputElement;
-			input.replaceWith(newInput);
-			
-			// Add handlers to the new element
-			newInput.addEventListener('input', handleChange);
-			newInput.addEventListener('change', handleChange);
-			newInput.addEventListener('touchstart', (e) => {
-				e.stopPropagation(); // Prevent canvas interaction while using slider
-			}, { passive: true });
-			newInput.addEventListener('touchmove', (e) => {
-				e.stopPropagation(); // Prevent canvas interaction while using slider
-			}, { passive: true });
+			const output = document.getElementById(key + "_VALUE")!;
+			this.sliders.set(key, bindSlider(input, key, output, n => this.onSettingChange(key, n)));
 		}
-		
+
 		// Set up special controls: color pickers
 		for (const colorKey of ["CONNECTION_COLOR", "PARTICLE_COLOR"] as const) {
 			const colorPicker = document.getElementById(colorKey);
@@ -338,16 +321,8 @@ export class UIController {
 			}, { passive: false });
 		}
 		
-		// Panel buttons. touchend fires before the synthetic click, so it
-		// prevents that click and runs the action itself.
 		const onTap = (id: string, action: () => void) => {
-			const button = document.getElementById(id);
-			if (!button) return;
-			button.addEventListener('click', action);
-			button.addEventListener('touchend', (e) => {
-				e.preventDefault();
-				action();
-			}, { passive: false });
+			document.getElementById(id)?.addEventListener("click", action);
 		};
 
 		onTap("resetDefaults", () => {
@@ -359,8 +334,7 @@ export class UIController {
 		onTap("generateShareLink", () => {
 			const link = settingsLook(this.system.settingsManager.toQuery());
 			warm(link);
-			this.copyToClipboard(link);
-			this.showSuccessMessage("link copied to clipboard");
+			void this.copyToClipboard(link);
 		});
 
 		onTap("startTour", () => this.system.tour.start());
@@ -392,6 +366,8 @@ export class UIController {
 					document
 						.querySelector(`[data-section-body="${toggle.dataset.section}"]`)
 						?.classList.add('open');
+					const content = toggle.closest<HTMLElement>(".control-content");
+					if (content) content.scrollTop += toggle.getBoundingClientRect().top - content.getBoundingClientRect().top;
 				}
 			});
 		}
@@ -454,6 +430,7 @@ export class UIController {
 		}
 		this.onSettingChange("COLOR_MODE", mode);
 		this.updateUI(manager.getAllSettings());
+		document.querySelector(`[data-section-body="experimental"]`)?.scrollIntoView({block:"nearest"});
 	}
 
 	setShapeModeActive(active: boolean) {
@@ -468,6 +445,7 @@ export class UIController {
 			this.particleControls.style.display = "block";
 			if (this.settingsIcon) {
 				this.settingsIcon.style.display = "none";
+				this.settingsIcon.setAttribute("aria-expanded", "true");
 			}
 		}
 	}
@@ -477,6 +455,7 @@ export class UIController {
 			this.particleControls.style.display = "none";
 			if (this.settingsIcon) {
 				this.settingsIcon.style.display = "flex";
+				this.settingsIcon.setAttribute("aria-expanded", "false");
 			}
 		}
 	}
@@ -501,6 +480,11 @@ export class UIController {
 			const valueDisplay = document.getElementById(`${key}_VALUE`);
 
 			if (!control) continue;
+			const slider = this.sliders.get(key);
+			if (slider && typeof value === "number") {
+				slider(value);
+				continue;
+			}
 
 			// Update control value
 			if (control.type === "checkbox") {
@@ -522,30 +506,15 @@ export class UIController {
 		}
 	}
 
-	copyToClipboard(text: string) {
-		// Create temporary element
-		const el = document.createElement("textarea");
-		el.value = text;
-		el.setAttribute("readonly", "");
-		el.style.position = "absolute";
-		el.style.left = "-9999px";
-		document.body.appendChild(el);
-
-		// Select and copy
-		const selection = document.getSelection();
-		const selected = selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
-
-		el.select();
-		document.execCommand("copy");
-		document.body.removeChild(el);
-
-		// Restore selection if any
-		if (selection && selected) {
-			selection.removeAllRanges();
-			selection.addRange(selected);
+	async copyToClipboard(text: string) {
+		try {
+			await navigator.clipboard.writeText(text);
+			this.showSuccessMessage("link copied");
+		} catch {
+			window.prompt("copy this link", text);
 		}
 	}
-	
+
 	showSuccessMessage(message: string) {
 		const messageElement = document.getElementById("success-message");
 		if (!messageElement) return;

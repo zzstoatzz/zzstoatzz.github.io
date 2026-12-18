@@ -197,8 +197,7 @@ export class PresetPanel {
 		this.status.replaceChildren(
 			`saved to ${saved.account.handle ? `@${saved.account.handle}` : "your pds"}. `,
 			this.linkButton("copy link", () => {
-				this.system.uiController.copyToClipboard(link);
-				this.system.uiController.showSuccessMessage("preset link copied");
+				void this.system.uiController.copyToClipboard(link);
 			}),
 			" · ",
 			view,

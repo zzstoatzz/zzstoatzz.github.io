@@ -6,6 +6,7 @@
 // homepage; the panel's "tour" button runs it again. Styles in particles.css.
 import type { SettingKey, Settings } from "./config";
 import { RANGES } from "./config";
+import { bindSlider } from "./slider";
 import { mountOnBody } from "./dom";
 import type { ParticleSystem } from "./particleSystem";
 
@@ -151,7 +152,7 @@ export class Tour {
 		const v = s[key];
 		const dial = typeof v === "string"
 			? `<input type="color" class="tour-input" value="${v}">`
-			: `<input type="range" class="tour-input" min="${range.min}" max="${range.max}" step="${range.step}" value="${v}">`;
+			: `<span class="slider-row"><input type="range" class="tour-input slider-input" aria-label="${name}" min="${range.min}" max="${range.max}" step="${range.step}" value="${v}"></span>`;
 
 		this.el.innerHTML = `
 			<div class="tour-top"><span>${this.at + 1} of ${STEPS.length}</span><span>lives under ⚙ › ${step.where}</span></div>
@@ -180,12 +181,11 @@ export class Tour {
 		const input = this.el.querySelector<HTMLInputElement>(".tour-input");
 		const out = this.el.querySelector<HTMLElement>(".tour-value");
 		if (input && out) {
-			input.oninput = () => {
-				const value = input.type === "color" ? input.value : Number.parseFloat(input.value);
+			const change = (value: string | number) => {
 				const set: Partial<Settings> = { [key]: value };
 				if (key === "PARTICLE_COLOR") set.PARTICLE_SINGLE_COLOR = true;
 				this.apply(set);
-				out.textContent = fmt(key, value);
+				if (input.type === "color") out.textContent = fmt(key, value);
 				// a dial moved off a preset: unpress it, without a re-render that
 				// would drop the slider mid-drag
 				const now = this.settings;
@@ -193,6 +193,8 @@ export class Tour {
 					b.setAttribute("aria-pressed", String(matches(now, step.choices[Number(b.dataset.i)])));
 				}
 			};
+			if (input.type === "color") input.oninput = () => change(input.value);
+			else bindSlider(input, key, out, change);
 		}
 		const on = (sel: string, fn: () => void) => {
 			const b = this.el.querySelector<HTMLElement>(sel);

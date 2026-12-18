@@ -16,11 +16,13 @@ function parseSetting(key: SettingKey, value: string): Settings[SettingKey] | nu
 	const fallback = DEFAULT_SETTINGS[key];
 	if (typeof fallback === "boolean") return value === "true";
 	if (typeof fallback === "string") {
+		if ((key === "PARTICLE_COLOR" || key === "CONNECTION_COLOR") && !/^#[0-9a-f]{6}$/i.test(value)) return null;
 		const { options } = RANGES[key];
 		return !options || options.includes(value) ? value : null;
 	}
 	let n = Number.parseFloat(value);
-	if (Number.isNaN(n)) return null;
+	if (!Number.isFinite(n)) return null;
+	if (key === "PARTICLE_COUNT" || key === "SPECIES_SEED") n = Math.round(n);
 	const { min, max } = RANGES[key];
 	if (min !== undefined) n = Math.max(min, n);
 	if (max !== undefined) n = Math.min(max, n);
