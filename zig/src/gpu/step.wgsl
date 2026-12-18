@@ -46,6 +46,24 @@ fn inside(sh: Shape, p: vec2f, pad: f32) -> bool {
   return true;
 }
 
+// physics.zig bounce: position and normal velocity after the whole step.
+fn bounce(pos: f32, vel: f32, dt: f32, radius: f32, size: f32, elasticity: f32) -> vec2f {
+  let hi = size - radius;
+  if (hi <= radius) { return vec2f(size * 0.5, 0.0); }
+  var q = clamp(pos, radius, hi) + vel * dt;
+  var v = vel;
+  for (var k = 0; k < 16; k++) {
+    if (q >= radius && q <= hi) { return vec2f(q, v); }
+    let wall = select(hi, radius, q < radius);
+    q = wall + (wall - q) * elasticity;
+    v *= -elasticity;
+  }
+  let span = hi - radius;
+  let period = 2.0 * span;
+  let phase = (q - radius) - period * floor((q - radius) / period);
+  return vec2f(radius + min(phase, period - phase), select(v, -v, phase > span));
+}
+
 @compute @workgroup_size(128) fn main(@builtin(global_invocation_id) g: vec3u) {
   let i = g.x;
   if (i >= u.n) { return; }
@@ -149,19 +167,12 @@ fn inside(sh: Shape, p: vec2f, pad: f32) -> bool {
   let dt_adj = u.dt * 60.0;
   v.y += u.gravity * u.dt;
   if (length(v) > 1e-6) { v *= max(0.0, 1.0 - u.drag * dt_adj); }
-  var q = p + v * dt_adj;
   let r = me.radius;
   let e = u.elasticity;
-  if (q.x - r < 0.0) {
-    q.x = r + 0.1; v.x *= -e; v.y += (rnd(&seed) - 0.5) * 0.1 * abs(v.x);
-  } else if (q.x + r > u.w) {
-    q.x = u.w - r - 0.1; v.x *= -e; v.y += (rnd(&seed) - 0.5) * 0.1 * abs(v.x);
-  }
-  if (q.y - r < 0.0) {
-    q.y = r + 0.1; v.y *= -e; v.x += (rnd(&seed) - 0.5) * 0.1 * abs(v.y);
-  } else if (q.y + r > u.h) {
-    q.y = u.h - r - 0.1; v.y *= -e; v.x += (rnd(&seed) - 0.5) * 0.1 * abs(v.y);
-  }
+  let horizontal = bounce(p.x, v.x, dt_adj, r, u.w, e);
+  let vertical = bounce(p.y, v.y, dt_adj, r, u.h, e);
+  var q = vec2f(horizontal.x, vertical.x);
+  v = vec2f(horizontal.y, vertical.y);
 
   // ShapeField.collide
   for (var s = 0u; s < u.nshapes; s++) {

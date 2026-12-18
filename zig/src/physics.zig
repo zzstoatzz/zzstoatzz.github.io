@@ -749,29 +749,53 @@ fn updateParticle(p: *Physics, i: usize) void {
         p.vx[i] *= jsMax0(f);
         p.vy[i] *= jsMax0(f);
     }
-    p.x[i] += p.vx[i] * dt_adj;
-    p.y[i] += p.vy[i] * dt_adj;
-    const push_out = 0.1;
     const r = p.radius[i];
-    const e = s.elasticity;
-    if (p.x[i] - r < 0) {
-        p.x[i] = r + push_out;
-        p.vx[i] *= -e;
-        p.vy[i] += (p.rng.random().float(f64) - 0.5) * 0.1 * @abs(p.vx[i]);
-    } else if (p.x[i] + r > s.width) {
-        p.x[i] = s.width - r - push_out;
-        p.vx[i] *= -e;
-        p.vy[i] += (p.rng.random().float(f64) - 0.5) * 0.1 * @abs(p.vx[i]);
+    bounce(&p.x[i], &p.vx[i], dt_adj, r, s.width, s.elasticity);
+    bounce(&p.y[i], &p.vy[i], dt_adj, r, s.height, s.elasticity);
+}
+
+// Keep the rest of the step after impact. Snapping to the wall stacks
+// fast particles at the corners, where their mirror forces compound.
+fn bounce(pos: *f64, vel: *f64, dt: f64, radius: f64, size: f64, elasticity: f64) void {
+    const hi = size - radius;
+    if (hi <= radius) {
+        pos.* = size * 0.5;
+        vel.* = 0;
+        return;
     }
-    if (p.y[i] - r < 0) {
-        p.y[i] = r + push_out;
-        p.vy[i] *= -e;
-        p.vx[i] += (p.rng.random().float(f64) - 0.5) * 0.1 * @abs(p.vy[i]);
-    } else if (p.y[i] + r > s.height) {
-        p.y[i] = s.height - r - push_out;
-        p.vy[i] *= -e;
-        p.vx[i] += (p.rng.random().float(f64) - 0.5) * 0.1 * @abs(p.vy[i]);
+    var q = std.math.clamp(pos.*, radius, hi) + vel.* * dt;
+    for (0..16) |_| {
+        if (q >= radius and q <= hi) {
+            pos.* = q;
+            return;
+        }
+        const wall = if (q < radius) radius else hi;
+        q = wall + (wall - q) * elasticity;
+        vel.* *= -elasticity;
     }
+    // Bound the work for extreme speeds by folding any remaining travel.
+    const span = hi - radius;
+    const phase = @mod(q - radius, 2 * span);
+    pos.* = radius + @min(phase, 2 * span - phase);
+    if (phase > span) vel.* = -vel.*;
+}
+
+test "wall impacts spend the remaining step travelling back into the field" {
+    var x: f64 = 95;
+    var v: f64 = 13;
+    bounce(&x, &v, 1, 2, 100, 0.5);
+    try std.testing.expectEqual(@as(f64, 93), x);
+    try std.testing.expectEqual(@as(f64, -6.5), v);
+    x = 5;
+    v = -33;
+    bounce(&x, &v, 1, 2, 16, 1);
+    try std.testing.expectEqual(@as(f64, 8), x);
+    try std.testing.expectEqual(@as(f64, 33), v);
+    x = 5;
+    v = 1000;
+    bounce(&x, &v, 1, 0, 10, 1);
+    try std.testing.expectEqual(@as(f64, 5), x);
+    try std.testing.expectEqual(@as(f64, 1000), v);
 }
 
 /// ShapeField.contains
