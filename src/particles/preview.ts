@@ -3,34 +3,28 @@
 // (webglRenderer.ts, gpu/render.wgsl), as a PNG. scripts/og.ts renders the
 // site's own card with it at build; worker/ renders one per shared look.
 //
-// A card shows the image about 500 px wide, so the frame is laid out at three
-// times css px, with the look's crowd as dense as it is on a phone. The crowd
-// lives in a world a little larger than the frame, cropped from its middle so
-// the walls (and the particles pressed against them) stay out of the picture.
-// Obstacle shapes aren't simulated or drawn.
+// Use phone density in a landscape viewport. Keep all four walls in view:
+// gravity can move almost the whole crowd to a single edge.
 import type { Rgb, Settings } from "./config";
-import { COLOR_MODES, hexToRgb } from "./config";
+import { hexToRgb } from "./config";
 import type { GpuExports } from "./gpuPhysics";
 import { spawnParticle } from "./particle";
 import { ParticleStore } from "./particleStore";
-import type { PhysicsExports } from "./wasmPhysics";
+import { ShapeField } from "./shapes";
+import { configureField, setObstacles, type PhysicsExports } from "./wasmPhysics";
 
 export const WIDTH = 1200;
 export const HEIGHT = 630;
 const DPR = 3;
-const WORLD = 1.15;
+
 // the screen a look's PARTICLE_COUNT fills, in css px
 const PHONE = 375 * 812;
-// the most particles a frame simulates
-const MAX_COUNT = 5000;
+
 // species take this long to settle into creatures; anything else stops once at rest
 const SPECIES_FRAMES = 1518;
 const MAX_FRAMES = 900;
 const FRAME_MS = 1000 / 60;
 const BACKGROUND = hexToRgb("#070610"); // BackgroundContext's default
-// connection lines are drawn only where they'd show at card size
-const VISIBLE_LINE = 0.1;
-
 // mulberry32
 export function seeded(s: number) {
 	return () => {
@@ -45,16 +39,18 @@ export function seeded(s: number) {
 // The look's frame as rgb floats, WIDTH × HEIGHT. `random` places the crowd,
 // and the physics' own rng (wall bounces) is the caller's to seed: with both
 // seeded, the same settings render the same frame.
-export function renderFrame(physics: PhysicsExports & GpuExports, settings: Settings, random: () => number): Float32Array {
-	const fw = WIDTH / DPR;
-	const fh = HEIGHT / DPR;
-	const w = fw * WORLD;
-	const h = fh * WORLD;
-	const count = Math.min(MAX_COUNT, Math.floor((settings.PARTICLE_COUNT / PHONE) * w * h));
+export function renderFrame(
+	physics: PhysicsExports & GpuExports,
+	settings: Settings,
+	random: () => number,
+): Float32Array {
+	const w = WIDTH / DPR;
+	const h = HEIGHT / DPR;
+	const count = Math.round((settings.PARTICLE_COUNT * w * h) / PHONE);
 	const species = settings.COLOR_MODE === "species";
-	const coverage = settings.CONNECTION_WIDTH * DPR;
-	const lines = settings.CONNECTION_OPACITY * coverage >= VISIBLE_LINE;
-
+	const field = new ShapeField();
+	field.resize(w, h);
+	field.deserialize(settings.SHAPES);
 	const store = new ParticleStore();
 	store.attach(physics);
 	store.setCustomColor(settings.PARTICLE_COLOR);
@@ -63,38 +59,53 @@ export function renderFrame(physics: PhysicsExports & GpuExports, settings: Sett
 
 	const s = settings;
 	physics.seedSpecies(s.SPECIES_SEED);
-	physics.setShapeCount(0);
-	physics.setSettings(
-		s.INTERACTION_RADIUS, s.ATTRACT, s.SMOOTHING_FACTOR, s.CONNECTION_OPACITY, s.GRAVITY, s.DRAG, s.ELASTICITY,
-		w, h, lines, COLOR_MODES.indexOf(s.COLOR_MODE), s.SPECIES_FORCE, s.DYE_SPREAD,
-	);
-	// (active, x, y, radius, force, vortex, down, spinning, intensity, speed, paint): nobody touching
-	physics.setMouse(false, 0, 0, 0, 0, false, false, false, 0, 1, 0);
+	setObstacles(physics, field.shapes);
+	configureField(physics, s, w, h, false);
+	// Budget pair work, not particle count. Dense looks keep their density,
+	// and an intermediate frame catches falling particles before they pile up.
+	const neighbors = Math.min(count, (Math.PI * s.INTERACTION_RADIUS ** 2 * count) / (w * h));
+	const budget = Math.max(1, Math.floor(55000000 / (count * (neighbors + field.count + 1))));
+	const falling = s.GRAVITY ? Math.ceil(125 / Math.sqrt(Math.abs(s.GRAVITY))) : MAX_FRAMES;
+	const frames = Math.min(budget, species ? SPECIES_FRAMES : MAX_FRAMES, s.GRAVITY ? falling : Infinity);
 	physics.restWake();
-	for (let f = 0; f < (species ? SPECIES_FRAMES : MAX_FRAMES); f++) {
-		physics.step(FRAME_MS);
-		if (!species && physics.cpuRest()) break;
+	for (let f = 0; f < frames; f++) {
+		const painting = s.COLOR_MODE === "dye" && f < Math.min(60, frames / 2);
+		physics.setMouse(
+			painting,
+			w * 0.43,
+			h * 0.5,
+			s.EXPLOSION_RADIUS,
+			s.EXPLOSION_FORCE,
+			s.ENABLE_VORTEX_FORCE,
+			painting,
+			false,
+			0,
+			1,
+			0,
+		);
+		if (!physics.step(FRAME_MS)) throw new Error("card simulation failed");
+		if (!species && !painting && physics.cpuRest()) break;
 	}
+	configureField(physics, s, w, h, true);
+	physics.setMouse(false, 0, 0, 0, 0, false, false, false, 0, 1, 0);
+	if (!physics.step(FRAME_MS)) throw new Error("card line pass failed");
 	store.sync();
 
 	const px = new Float32Array(WIDTH * HEIGHT * 3);
 	for (let i = 0; i < WIDTH * HEIGHT; i++) px.set(BACKGROUND, i * 3);
-	const ox = (w - fw) / 2;
-	const oy = (h - fh) / 2;
-	const at = (x: number, y: number): [number, number] => [(x - ox) * DPR, (y - oy) * DPR];
+	const at = (x: number, y: number): [number, number] => [x * DPR, y * DPR];
 
-	if (lines) {
-		// additive, each end tinted 70% toward its particle's color (render.wgsl vs_line)
+	if (s.CONNECTION_OPACITY > 0) {
 		const conn = hexToRgb(s.CONNECTION_COLOR);
 		const verts = physics.connVerts();
 		const pos = new Float32Array(physics.memory.buffer, physics.connPosPtr(), verts * 3);
 		const alpha = new Float32Array(physics.memory.buffer, physics.connAlphaPtr(), verts);
 		const color = new Float32Array(physics.memory.buffer, physics.connColorPtr(), verts * 3);
-		const tint = (v: number) => [0, 1, 2].map((k) => conn[k] * 0.3 + color[v * 3 + k] * 0.7) as Rgb;
+		const tint = (v: number) => [0, 1, 2].map((k) => conn[k] * 0.45 + color[v * 3 + k] * 0.55) as Rgb;
 		for (let v = 0; v < verts; v += 2) {
 			const [ax, ay] = at(pos[v * 3], pos[v * 3 + 1]);
 			const [bx, by] = at(pos[v * 3 + 3], pos[v * 3 + 4]);
-			segment(px, ax, ay, bx, by, tint(v), tint(v + 1), alpha[v] * coverage);
+			segment(px, ax, ay, bx, by, tint(v), tint(v + 1), alpha[v], s.CONNECTION_WIDTH * DPR);
 		}
 	}
 
@@ -102,13 +113,31 @@ export function renderFrame(physics: PhysicsExports & GpuExports, settings: Sett
 		const [cx, cy] = at(store.x[i], store.y[i]);
 		disc(px, cx, cy, store.radius[i] * DPR, store.palette[store.color[i]]);
 	}
+	for (const shape of field.shapes) {
+		const { x, y, r, color } = shape;
+		const fill: Rgb = color ? hexToRgb(color) : [0, 0, 0];
+		const edge: Rgb = color ? fill : hexToRgb("#64ffda");
+		const pad = color ? 0.75 : 0.5;
+		const left = Math.max(0, Math.floor((x - r - 1) * DPR)),
+			right = Math.min(WIDTH, Math.ceil((x + r + 1) * DPR));
+		const top = Math.max(0, Math.floor((y - r - 1) * DPR)),
+			bottom = Math.min(HEIGHT, Math.ceil((y + r + 1) * DPR));
+		for (let iy = top; iy < bottom; iy++)
+			for (let ix = left; ix < right; ix++) {
+				const cx = (ix + 0.5) / DPR,
+					cy = (iy + 0.5) / DPR;
+				if (field.contains(shape, cx, cy)) blend(px, ix, iy, fill, color ? 0.82 : 0.72);
+				if (field.contains(shape, cx, cy, pad) && !field.contains(shape, cx, cy, -pad))
+					blend(px, ix, iy, edge, color ? 0.9 : 0.22);
+			}
+	}
 	return px;
 }
 
-function blend(px: Float32Array, ix: number, iy: number, c: Rgb, a: number, additive = false) {
+function blend(px: Float32Array, ix: number, iy: number, c: Rgb, a: number) {
 	if (ix < 0 || iy < 0 || ix >= WIDTH || iy >= HEIGHT || a <= 0) return;
 	const o = (iy * WIDTH + ix) * 3;
-	for (let k = 0; k < 3; k++) px[o + k] = additive ? px[o + k] + c[k] * a : px[o + k] * (1 - a) + c[k] * a;
+	for (let k = 0; k < 3; k++) px[o + k] += (c[k] - px[o + k]) * a;
 }
 
 function smoothstep(e0: number, e1: number, v: number) {
@@ -116,43 +145,57 @@ function smoothstep(e0: number, e1: number, v: number) {
 	return t * t * (3 - 2 * t);
 }
 
-// the bubble shader, sampled 4x4 per pixel
 function disc(px: Float32Array, cx: number, cy: number, r: number, c: Rgb) {
-	for (let iy = Math.floor(cy - r); iy <= Math.ceil(cy + r); iy++) {
-		for (let ix = Math.floor(cx - r); ix <= Math.ceil(cx + r); ix++) {
-			let a = 0;
-			let lift = 0;
-			for (let sy = 0; sy < 4; sy++) {
-				for (let sx = 0; sx < 4; sx++) {
-					const d = Math.hypot(ix + (sx + 0.5) / 4 - cx, iy + (sy + 0.5) / 4 - cy) / r;
-					if (d > 1) continue;
-					a += 1 - smoothstep(0.92, 1, d);
-					lift += (1 - smoothstep(0, 0.9, d)) * 0.08;
-				}
-			}
-			if (a === 0) continue;
-			const l = lift / 16;
-			blend(px, ix, iy, [c[0] + l, c[1] + l, c[2] + l], a / 16);
+	if (!(r > 0)) return;
+	const radius = Math.max(0.5, r),
+		extent = radius + 0.55;
+	const ink: Rgb = [0, 0, 0];
+	for (let y = Math.max(0, Math.floor(cy - extent)); y < Math.min(HEIGHT, cy + extent); y++) {
+		for (let x = Math.max(0, Math.floor(cx - extent)); x < Math.min(WIDTH, cx + extent); x++) {
+			const d = Math.sqrt((x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2);
+			if (d >= extent) continue;
+			const lift = 0.08 * (1 - smoothstep(0, 0.9 * radius, d));
+			for (let k = 0; k < 3; k++) ink[k] = Math.min(1, c[k] + lift);
+			blend(px, x, y, ink, (1 - smoothstep(radius - 0.55, extent, d)) * Math.min(1, 4 * r * r));
 		}
 	}
 }
 
-// an additive 1px antialiased line from color ca to cb, sampled every half pixel
-function segment(px: Float32Array, ax: number, ay: number, bx: number, by: number, ca: Rgb, cb: Rgb, a: number) {
-	const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) * 2));
-	for (let k = 0; k <= steps; k++) {
-		const u = k / steps;
-		const sx = ax + (bx - ax) * u;
-		const sy = ay + (by - ay) * u;
-		const c = [0, 1, 2].map((j) => ca[j] + (cb[j] - ca[j]) * u) as Rgb;
-		const fx = Math.floor(sx);
-		const fy = Math.floor(sy);
-		const gx = sx - fx;
-		const gy = sy - fy;
-		blend(px, fx, fy, c, a * (1 - gx) * (1 - gy), true);
-		blend(px, fx + 1, fy, c, a * gx * (1 - gy), true);
-		blend(px, fx, fy + 1, c, a * (1 - gx) * gy, true);
-		blend(px, fx + 1, fy + 1, c, a * gx * gy, true);
+// Scan along the dominant axis, touching only pixels near the capsule.
+function segment(
+	px: Float32Array,
+	ax: number,
+	ay: number,
+	bx: number,
+	by: number,
+	ca: Rgb,
+	cb: Rgb,
+	a: number,
+	width: number,
+) {
+	const flip = Math.abs(by - ay) > Math.abs(bx - ax);
+	if (flip) {
+		[ax, ay, bx, by] = [ay, ax, by, bx];
+	}
+	const dx = bx - ax,
+		dy = by - ay,
+		len2 = dx * dx + dy * dy;
+	if (!(len2 > 0)) return;
+	const extent = width * 0.5 + 0.5;
+	const ink: Rgb = [0, 0, 0];
+	const end = Math.min(flip ? HEIGHT : WIDTH, Math.max(ax, bx) + extent);
+	for (let x = Math.max(0, Math.floor(Math.min(ax, bx) - extent)); x < end; x++) {
+		const u = x + 0.5 - ax;
+		const mid = ay + dy * Math.max(0, Math.min(1, u / dx));
+		const limit = Math.min(flip ? WIDTH : HEIGHT, mid + extent * 1.42);
+		for (let y = Math.max(0, Math.floor(mid - extent * 1.42)); y < limit; y++) {
+			const v = y + 0.5 - ay;
+			const t = Math.max(0, Math.min(1, (u * dx + v * dy) / len2));
+			const d = Math.sqrt((u - t * dx) ** 2 + (v - t * dy) ** 2);
+			if (d >= extent) continue;
+			for (let k = 0; k < 3; k++) ink[k] = ca[k] + t * (cb[k] - ca[k]);
+			blend(px, flip ? y : x, flip ? x : y, ink, a * Math.min(1, width, extent - d));
+		}
 	}
 }
 
@@ -173,7 +216,9 @@ export async function png(rgb: Float32Array): Promise<Uint8Array<ArrayBuffer>> {
 	view.setUint32(0, WIDTH);
 	view.setUint32(4, HEIGHT);
 	ihdr.set([8, 2, 0, 0, 0], 8);
-	const idat = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer());
+	const idat = new Uint8Array(
+		await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer(),
+	);
 	return concat([
 		new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
 		chunk("IHDR", ihdr),

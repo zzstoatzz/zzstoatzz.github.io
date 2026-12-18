@@ -1,3 +1,4 @@
+import type { Shape } from "./shapes";
 // The particle physics, compiled from zig/src/physics.zig: spatial hash, pair
 // attraction + connection buffer, wall push, mouse force, particle update and
 // shape collisions, one call per frame.
@@ -7,7 +8,7 @@
 import type { GpuExports } from "./gpuPhysics";
 import type { ParticleStore } from "./particleStore";
 import type { ParticleSystem } from "./particleSystem";
-import { COLOR_MODES } from "./config";
+import { COLOR_MODES, type Settings } from "./config";
 
 // zig/src/wasm.zig. Pointers are byte offsets into memory; bools come back as 0/1.
 export interface PhysicsExports {
@@ -202,38 +203,13 @@ export class WasmPhysics {
 	configure(ps: ParticleSystem, now = performance.now()) {
 		const w = this.w;
 		const s = ps.settings;
-		w.setSettings(
-			s.INTERACTION_RADIUS,
-			s.ATTRACT,
-			s.SMOOTHING_FACTOR || 0.3,
-			s.CONNECTION_OPACITY,
-			s.GRAVITY || 0,
-			s.DRAG || 0.01,
-			s.ELASTICITY,
-			ps.canvas.width,
-			ps.canvas.height,
-			true, // build connection lines (both renderers draw them)
-			COLOR_MODES.indexOf(s.COLOR_MODE),
-			s.SPECIES_FORCE,
-			s.DYE_SPREAD,
-		);
+		configureField(w, s, ps.canvas.width, ps.canvas.height, true);
 		if (s.SPECIES_SEED !== this.speciesSeed) {
 			this.speciesSeed = s.SPECIES_SEED;
 			w.seedSpecies(s.SPECIES_SEED);
 		}
 
-		const shapes = ps.shapeField.shapes;
-		if (!w.setShapeCount(shapes.length)) throw new Error("wasm physics: out of memory");
-		for (let k = 0; k < shapes.length; k++) {
-			const sh = shapes[k];
-			const nm = sh.normals || [];
-			const of = sh.offsets || [];
-			w.setShape(
-				k, sh.type === "circle", sh.x, sh.y, sh.r, of.length,
-				nm[0] || 0, nm[1] || 0, nm[2] || 0, nm[3] || 0, nm[4] || 0, nm[5] || 0, nm[6] || 0, nm[7] || 0,
-				of[0] || 0, of[1] || 0, of[2] || 0, of[3] || 0,
-			);
-		}
+		setObstacles(w, ps.shapeField.shapes);
 
 		const m = mouseParams(ps, now);
 		w.setMouse(m.active, m.x, m.y, m.radius, m.force, m.vortex, m.down, m.spinning, m.vortexIntensity, m.speedMultiplier, m.paint);
@@ -257,4 +233,36 @@ export class WasmPhysics {
 		ps.connections = conn;
 		return !!w.cpuRest();
 	}
+}
+
+export function setObstacles(w: PhysicsExports, shapes: Shape[]) {
+	if (!w.setShapeCount(shapes.length)) throw new Error("wasm physics: out of memory");
+	for (let k = 0; k < shapes.length; k++) {
+		const sh = shapes[k];
+		const nm = sh.normals || [];
+		const of = sh.offsets || [];
+		w.setShape(
+			k, sh.type === "circle", sh.x, sh.y, sh.r, of.length,
+			nm[0] || 0, nm[1] || 0, nm[2] || 0, nm[3] || 0, nm[4] || 0, nm[5] || 0, nm[6] || 0, nm[7] || 0,
+			of[0] || 0, of[1] || 0, of[2] || 0, of[3] || 0,
+		);
+	}
+}
+
+export function configureField(w: Pick<PhysicsExports, "setSettings">, s: Settings, width: number, height: number, lines: boolean) {
+	w.setSettings(
+		s.INTERACTION_RADIUS,
+		s.ATTRACT,
+		s.SMOOTHING_FACTOR,
+		s.CONNECTION_OPACITY,
+		s.GRAVITY,
+		s.DRAG,
+		s.ELASTICITY,
+		width,
+		height,
+		lines,
+		COLOR_MODES.indexOf(s.COLOR_MODE),
+		s.SPECIES_FORCE,
+		s.DYE_SPREAD,
+	);
 }

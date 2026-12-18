@@ -9,6 +9,7 @@
 // look applied: unfurlers read the tags, people land on the particles. The
 // card image (…/card.png) is the look rendered by src/particles/preview.ts on
 // the same physics.wasm the site runs, once per look, then served from cache.
+import { cardUrl, settingsLook, presetLook } from "../src/particles/look";
 import physicsWasm from "../src/particles/physics.wasm";
 import { DEFAULT_SETTINGS } from "../src/particles/config";
 import type { Settings } from "../src/particles/config";
@@ -20,7 +21,6 @@ import type { PhysicsExports } from "../src/particles/wasmPhysics";
 import type { GpuExports } from "../src/particles/gpuPhysics";
 
 const SITE = "https://zzstoatzz.io";
-const ORIGIN = "https://look.zzstoatzz.io";
 // a rendered card never changes for a look; a page re-reads its preset now and then
 const IMAGE_CACHE = "public, max-age=31536000, immutable";
 const PAGE_CACHE = "public, max-age=3600";
@@ -52,12 +52,13 @@ export default {
 		if (!look) return Response.redirect(SITE, 302);
 		if (!image) return page(look);
 
-		const cached = await caches.default.match(request);
+		const cacheKey = new Request(look.card);
+		const cached = await caches.default.match(cacheKey);
 		if (cached) return cached;
 		const res = new Response(await card(look), {
 			headers: { "content-type": "image/png", "cache-control": IMAGE_CACHE },
 		});
-		ctx.waitUntil(caches.default.put(request, res.clone()));
+		ctx.waitUntil(caches.default.put(cacheKey, res.clone()));
 		return res;
 	},
 };
@@ -73,7 +74,7 @@ async function lookAt(path: string, search: string): Promise<Look | null> {
 			settings: { ...DEFAULT_SETTINGS, ...settingsFromQuery(query) },
 			key: uri,
 			site: `${SITE}/?preset=${encodeURIComponent(uri)}`,
-			card: `${ORIGIN}/${parts[0]}/${parts[1]}/card.png`,
+			card: cardUrl(presetLook(uri)),
 			title: preset.name ?? "a look",
 			description: preset.handle ? `particles on zzstoatzz.io, saved by @${preset.handle}` : "particles on zzstoatzz.io",
 			uri,
@@ -86,17 +87,15 @@ async function lookAt(path: string, search: string): Promise<Look | null> {
 		settings: { ...DEFAULT_SETTINGS, ...settingsFromQuery(query) },
 		key: query,
 		site: `${SITE}/?${query}`,
-		card: `${ORIGIN}/card.png?${query}`,
-		title: "n8",
-		description: "particles on zzstoatzz.io",
+		card: cardUrl(settingsLook(query)),
+		title: "particle field",
+		description: "open this simulation and touch the field to move it.",
 		uri: null,
 	};
 }
 
-let physics: (PhysicsExports & GpuExports) | null = null;
-
 async function card(look: Look) {
-	physics ??= new WasmPhysics(new WebAssembly.Instance(physicsWasm, {}).exports as unknown as PhysicsExports & GpuExports).w;
+	const physics = new WasmPhysics(new WebAssembly.Instance(physicsWasm, {}).exports as unknown as PhysicsExports & GpuExports).w;
 	const seed = fnv1a(look.key);
 	physics.seed(seed);
 	return png(renderFrame(physics, look.settings, seeded(seed)));
@@ -110,12 +109,18 @@ function fnv1a(s: string) {
 
 function page(look: Look): Response {
 	const site = escape(look.site);
+	const s = look.settings;
+	const count = s.PARTICLE_COUNT.toLocaleString("en-US");
+	const mode = s.COLOR_MODE === "off" ? "" : ` in ${s.COLOR_MODE} mode`;
+	const alt = `${count} particles${mode}${s.SHAPES ? " with obstacles" : ""}, rendered at card scale`;
+	const link = look.uri ? presetLook(look.uri) : settingsLook(look.key);
 	const html = `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escape(look.title)}</title>
+<meta property="og:url" content="${escape(link)}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="zzstoatzz.io">
 <meta property="og:title" content="${escape(look.title)}">
@@ -123,14 +128,17 @@ ${look.description ? `<meta property="og:description" content="${escape(look.des
 <meta property="og:image" content="${escape(look.card)}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="particles on zzstoatzz.io with this link's settings">
+<meta property="og:image:alt" content="${escape(alt)}">
+<meta property="og:image:type" content="image/png">
+<meta name="twitter:image" content="${escape(look.card)}">
+<meta name="twitter:image:alt" content="${escape(alt)}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0B0B03">
 ${look.uri ? `<meta name="at:canonical" content="${escape(look.uri)}">\n<link rel="alternate" href="${escape(look.uri)}">` : ""}
 <script>location.replace(${JSON.stringify(look.site).replace(/</g, "\\u003c")})</script>
 </head>
 <body style="background:#070610;color:#d8dee5;font-family:system-ui,sans-serif">
-<p><a href="${site}" style="color:#64ffda">open the particles on zzstoatzz.io</a></p>
+<a href="${site}" style="color:#64ffda"><img style="display:block;width:100%;max-width:1200px" src="${escape(look.card)}" alt="${escape(alt)}">open the particles on zzstoatzz.io</a>
 </body>
 </html>
 `;

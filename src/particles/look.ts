@@ -13,10 +13,15 @@ export function presetLook(uri: string) {
 	return `${LOOK}/${repo}/${rkey}`;
 }
 
-// Render a look's card now, in the background: its first render takes
-// seconds, and an unfurler fetching it later may not wait that long.
-export function warm(link: string) {
+// Version the image URL independently of the settings. Old immutable cards
+// may still be in an unfurler's cache.
+export function cardUrl(link: string) {
 	const url = new URL(link);
 	url.pathname = `${url.pathname.replace(/\/$/, "")}/card.png`;
-	void fetch(url, { mode: "no-cors" }).catch(() => {});
+	url.searchParams.set("v", "2");
+	return url.href;
+}
+
+export function warm(link: string) {
+	void fetch(cardUrl(link), { mode: "no-cors", keepalive: true }).catch(() => {});
 }
