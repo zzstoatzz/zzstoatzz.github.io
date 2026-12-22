@@ -312,6 +312,34 @@ export class GpuPhysics {
 		return u;
 	}
 
+	// Light runs on the CPU. Read back once on entry, in stable particle ID order.
+	async snapshot(store: ParticleStore) {
+		if (!this.n) return;
+		const bytes = this.n * D_SIZE;
+		const colorVersion = this.colorVersion;
+		const copy = this.buffer(bytes, GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST);
+		try {
+			const enc = this.device.createCommandEncoder();
+			enc.copyBufferToBuffer(this.a, 0, copy, 0, bytes);
+			this.device.queue.submit([enc.finish()]);
+			await copy.mapAsync(GPUMapMode.READ);
+			const buf = copy.getMappedRange();
+			const f = new Float32Array(buf);
+			const u = new Uint32Array(buf);
+			for (let k = 0; k < f.length; k += D_SIZE / 4) {
+				const i = u[k + 4];
+				if (i >= store.count) continue;
+				store.x[i] = f[k];
+				store.y[i] = f[k + 1];
+				store.vx[i] = f[k + 2];
+				store.vy[i] = f[k + 3];
+				if (store.colorVersion === colorVersion) store.color[i] = u[k + 5];
+			}
+		} finally {
+			copy.destroy();
+		}
+	}
+
 	// Bring the gpu in line with the store: new particles appended at the end
 	// (their index is their id), and sizes/colors when they changed.
 	sync(store: ParticleStore) {

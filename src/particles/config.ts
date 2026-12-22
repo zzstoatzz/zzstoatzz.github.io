@@ -3,6 +3,7 @@
 export interface Settings {
 	PARTICLE_COUNT: number;
 	AVERAGE_PARTICLE_SIZE: number;
+	LUMINOSITY: number;
 	DRAG: number;
 	EXPLOSION_RADIUS: number;
 	EXPLOSION_FORCE: number;
@@ -23,6 +24,7 @@ export interface Settings {
 	// experimental: what color does besides look (physics.zig ColorMode)
 	COLOR_MODE: ColorMode;
 	SPECIES_FORCE: number;
+	LIGHT_ATTRACTION: number;
 	// picks the species table: the same seed makes the same species
 	SPECIES_SEED: number;
 	DYE_SPREAD: number;
@@ -54,6 +56,7 @@ export interface Range<T> {
 export const RANGES: { [K in SettingKey]: Range<Settings[K]> } = {
 	PARTICLE_COUNT: { min: 50, max: 30000, shoulder: 15000, step: 50, default: 1500 },
 	AVERAGE_PARTICLE_SIZE: { min: 0, max: 20, shoulder: 6, step: 0.01, default: 1.5 },
+	LUMINOSITY: { min: 0, max: 1, step: 0.01, default: 0 },
 	DRAG: { min: 0, max: 0.8, shoulder: 0.2, step: 0.005, default: 0.01 },
 	EXPLOSION_RADIUS: { min: 50, max: 1500, shoulder: 500, step: 10, default: 250 },
 	EXPLOSION_FORCE: { min: 0, max: 30, shoulder: 7.5, step: 0.05, default: 0.5 },
@@ -71,6 +74,7 @@ export const RANGES: { [K in SettingKey]: Range<Settings[K]> } = {
 	SHAPES: { default: "" },
 	COLOR_MODE: { default: "off", options: COLOR_MODES },
 	SPECIES_FORCE: { min: 0, max: 1.2, shoulder: 0.3, step: 0.005, default: 0.12 },
+	LIGHT_ATTRACTION: { min: -1, max: 1, step: 0.01, default: 0 },
 	SPECIES_SEED: { min: 0, max: SPECIES_SEEDS - 1, step: 1, default: 1 },
 	DYE_SPREAD: { min: 0, max: 0.8, shoulder: 0.2, step: 0.005, default: 0.02 },
 };

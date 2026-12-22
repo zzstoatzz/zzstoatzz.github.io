@@ -17,6 +17,7 @@ import { CanvasRenderer } from "./canvasRenderer";
 import { MouseEffects } from "./mouseEffects";
 import { ShapeField } from "./shapes";
 import { ShapeEditor } from "./shapeEditor";
+import { LightLayer } from "./light";
 import { GpuPhysics } from "./gpuPhysics";
 import type { Connections } from "./wasmPhysics";
 import { NO_CONNECTIONS, WasmPhysics } from "./wasmPhysics";
@@ -79,6 +80,8 @@ export class ParticleSystem {
 	// whether the overlay may hold last frame's drawing; an empty overlay is
 	// left alone instead of cleared every frame
 	private overlayDirty = true;
+	private light: LightLayer | null = null;
+	private transferring = false;
 	private singleColor = false;
 	private touchStartX = 0;
 	private touchStartY = 0;
@@ -552,8 +555,29 @@ export class ParticleSystem {
 
 		this.settings = this.settingsManager.getAllSettings();
 
+		const lighting = this.settings.LUMINOSITY > 0;
+		if (lighting && !this.light && !this.transferring) {
+			this.light = new LightLayer();
+			if (this.gpu) {
+				this.transferring = true;
+				this.gpu.snapshot(this.store).catch((e) => console.warn("particle transfer failed", e)).finally(() => {
+					this.transferring = false;
+				});
+			}
+		} else if (!lighting && this.light) {
+			this.light = null;
+			this.gpu?.truncate(0);
+			this.canvasRenderer.clear(this.canvas.width, this.canvas.height);
+		}
+		if (this.transferring) {
+			this.animationFrameId = requestAnimationFrame((t) => this.animate(t));
+			return;
+		}
+		const layer = this.gpu?.canvas;
+		if (layer && layer.hidden !== lighting) layer.hidden = lighting;
+
 		let drewEffects: boolean;
-		if (this.gpu && this.wasmPhysics) {
+		if (this.gpu && this.wasmPhysics && !this.light) {
 			// --- WebGPU path: zig packs the frame, the gpu steps and draws ---
 			try {
 				this.wasmPhysics.configure(this);
@@ -566,34 +590,26 @@ export class ParticleSystem {
 				this.dropGpu();
 			}
 			drewEffects = this.drawOverlay(timestamp);
-		} else if (this.webglRenderer) {
-			// --- WebGL path ---
-			this.resting = this.updateParticles(deltaTime);
-			const conn = this.connections;
-			this.webglRenderer.updateParticles(this.store, this.store.count);
-			this.webglRenderer.uploadConnections(conn.pos, conn.alpha, conn.color, conn.verts, this.settings);
-			this.webglRenderer.render();
-			drewEffects = this.drawOverlay(timestamp);
 		} else {
-			// --- Canvas 2D fallback ---
+			if (this.light && this.settings.COLOR_MODE === "species" && this.settings.LIGHT_ATTRACTION) {
+				this.light.steer(this.store, this.settings.LIGHT_ATTRACTION, deltaTime);
+			}
 			this.resting = this.updateParticles(deltaTime);
 			const conn = this.connections;
-			this.canvasRenderer.clear(this.canvas.width, this.canvas.height);
-
-			if (this.overlayCanvas) {
-				this.overlayCtx.clearRect(0, 0, this.overlayCanvas.width, this.overlayCanvas.height);
+			if (!this.webglRenderer || this.light) this.canvasRenderer.clear(this.canvas.width, this.canvas.height);
+			if (this.light) {
+				this.light.update(this.store, this.shapeField, this.settings.LUMINOSITY);
+				this.light.draw(this.ctx);
 			}
-
-			this.canvasRenderer.drawConnections(conn.pos, conn.alpha, conn.verts, this.settings);
-
-			drewEffects = this.mouseEffects.updateAndDraw(
-				timestamp, this.mouseX, this.mouseY, this.isMouseDown, this.settings,
-			);
-
-			this.canvasRenderer.drawParticles(this.store, this.store.count);
-
-			// Shapes on the overlay so they occlude particles drawn beneath them.
-			this.shapeField.draw(this.overlayCtx, this.shapeEditor.preview, this.shapeEditor.selected);
+			if (this.webglRenderer) {
+				this.webglRenderer.updateParticles(this.store, this.store.count);
+				this.webglRenderer.uploadConnections(conn.pos, conn.alpha, conn.color, conn.verts, this.settings);
+				this.webglRenderer.render();
+			} else {
+				this.canvasRenderer.drawConnections(conn.pos, conn.alpha, conn.verts, this.settings);
+				this.canvasRenderer.drawParticles(this.store, this.store.count);
+			}
+			drewEffects = this.drawOverlay(timestamp);
 		}
 
 		// at rest with nothing animating on top, the last frame stays on screen
