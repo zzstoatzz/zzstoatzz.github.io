@@ -53,3 +53,11 @@ test('a shared look renders its luminosity without changing particle placement',
     expect(lit.some((v, i) => v > base[i] + 0.02)).toBe(true);
     expect(lit.every(Number.isFinite)).toBe(true);
 });
+
+test('backlight alone illuminates a shared look and casts a shadow past the wall', () => {
+    physics.seed(7);
+    const lit = renderFrame(physics, { ...look, BACKLIGHT: 1, SHAPES: 'sn_0_0_115', AVERAGE_PARTICLE_SIZE: 0, CONNECTION_OPACITY: 0 }, seeded(7));
+    const red = (x: number) => lit[(WIDTH * (HEIGHT / 2) + x) * 3];
+    expect(red(410)).toBeGreaterThan(0.7);
+    expect(red(820)).toBeLessThan(red(100) / 2);
+});

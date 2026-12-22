@@ -13,6 +13,6 @@ test('settings link as their query string', () => {
 test('the warmed image preserves the complete settings query and versions preset images too', async () => {
     const {cardUrl} = await import('./look');
     const settings = 'PARTICLE_COUNT=30000&GRAVITY=-73.5&CONNECTION_COLOR=%23ff6b6b';
-    expect(cardUrl(settingsLook(settings))).toBe('https://look.zzstoatzz.io/card.png?' + settings + '&v=3');
-    expect(cardUrl('https://look.zzstoatzz.io/did:plc:test/abc')).toBe('https://look.zzstoatzz.io/did:plc:test/abc/card.png?v=3');
+    expect(cardUrl(settingsLook(settings))).toBe('https://look.zzstoatzz.io/card.png?' + settings + '&v=4');
+    expect(cardUrl('https://look.zzstoatzz.io/did:plc:test/abc')).toBe('https://look.zzstoatzz.io/did:plc:test/abc/card.png?v=4');
 });

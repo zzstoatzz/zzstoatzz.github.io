@@ -49,7 +49,7 @@ export function renderFrame(
 	const h = HEIGHT / DPR;
 	const count = Math.round((settings.PARTICLE_COUNT * w * h) / PHONE);
 	const species = settings.COLOR_MODE === "species";
-	const light = settings.LUMINOSITY ? new LightField() : null;
+	const light = settings.LUMINOSITY || settings.BACKLIGHT ? new LightField() : null;
 	const field = new ShapeField();
 	field.resize(w, h);
 	field.deserialize(settings.SHAPES);
@@ -75,7 +75,7 @@ export function renderFrame(
 			// Keep card rendering bounded by sampling the evolving field at most 16 times.
 			if (f % Math.ceil(frames / 16) === 0) {
 				store.sync();
-				light.update(store, field, s.LUMINOSITY);
+				light.update(store, field, s.LUMINOSITY, s.BACKLIGHT);
 			}
 			light.steer(store, s.LIGHT_ATTRACTION, FRAME_MS);
 		}
@@ -105,7 +105,7 @@ export function renderFrame(
 	const px = new Float32Array(WIDTH * HEIGHT * 3);
 	for (let i = 0; i < WIDTH * HEIGHT; i++) px.set(BACKGROUND, i * 3);
 	if (light) {
-		light.update(store, field, s.LUMINOSITY);
+		light.update(store, field, s.LUMINOSITY, s.BACKLIGHT);
 		const { size, rgba } = light;
 		for (let y = 0; y < HEIGHT; y++) {
 			const v = Math.max(0, ((y + 0.5) * size) / WIDTH - 0.5);
@@ -139,7 +139,9 @@ export function renderFrame(
 
 	for (let i = 0; i < store.count; i++) {
 		const [cx, cy] = at(store.x[i], store.y[i]);
-		disc(px, cx, cy, store.radius[i] * DPR, store.palette[store.color[i]]);
+		const color = store.palette[store.color[i]];
+		const ink = s.BACKLIGHT ? (color.map((c) => c * (1 - s.BACKLIGHT) + 0.01 * s.BACKLIGHT) as Rgb) : color;
+		disc(px, cx, cy, store.radius[i] * DPR, ink);
 	}
 	for (const shape of field.shapes) {
 		const { x, y, r, color } = shape;
