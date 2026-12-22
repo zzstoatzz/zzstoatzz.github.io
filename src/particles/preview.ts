@@ -9,6 +9,7 @@ import type { Rgb, Settings } from "./config";
 import { hexToRgb } from "./config";
 import type { GpuExports } from "./gpuPhysics";
 import { spawnParticle } from "./particle";
+import { LightField } from "./light";
 import { ParticleStore } from "./particleStore";
 import { ShapeField } from "./shapes";
 import { configureField, setObstacles, type PhysicsExports } from "./wasmPhysics";
@@ -48,6 +49,7 @@ export function renderFrame(
 	const h = HEIGHT / DPR;
 	const count = Math.round((settings.PARTICLE_COUNT * w * h) / PHONE);
 	const species = settings.COLOR_MODE === "species";
+	const light = settings.LUMINOSITY ? new LightField() : null;
 	const field = new ShapeField();
 	field.resize(w, h);
 	field.deserialize(settings.SHAPES);
@@ -69,6 +71,14 @@ export function renderFrame(
 	const frames = Math.min(budget, species ? SPECIES_FRAMES : MAX_FRAMES, s.GRAVITY ? falling : Infinity);
 	physics.restWake();
 	for (let f = 0; f < frames; f++) {
+		if (light && species && s.LIGHT_ATTRACTION) {
+			// Keep card rendering bounded by sampling the evolving field at most 16 times.
+			if (f % Math.ceil(frames / 16) === 0) {
+				store.sync();
+				light.update(store, field, s.LUMINOSITY);
+			}
+			light.steer(store, s.LIGHT_ATTRACTION, FRAME_MS);
+		}
 		const painting = s.COLOR_MODE === "dye" && f < Math.min(60, frames / 2);
 		physics.setMouse(
 			painting,
@@ -84,6 +94,7 @@ export function renderFrame(
 			0,
 		);
 		if (!physics.step(FRAME_MS)) throw new Error("card simulation failed");
+		if (light && species && s.LIGHT_ATTRACTION) store.sync();
 		if (!species && !painting && physics.cpuRest()) break;
 	}
 	configureField(physics, s, w, h, true);
@@ -93,6 +104,23 @@ export function renderFrame(
 
 	const px = new Float32Array(WIDTH * HEIGHT * 3);
 	for (let i = 0; i < WIDTH * HEIGHT; i++) px.set(BACKGROUND, i * 3);
+	if (light) {
+		light.update(store, field, s.LUMINOSITY);
+		const { size, rgba } = light;
+		for (let y = 0; y < HEIGHT; y++) {
+			const v = Math.max(0, ((y + 0.5) * size) / WIDTH - 0.5);
+			for (let x = 0; x < WIDTH; x++) {
+				const u = Math.max(0, Math.min(size - 1.001, ((x + 0.5) * size) / WIDTH - 0.5));
+				const offset = (y * WIDTH + x) * 3;
+				for (let j = 0; j < 2; j++)
+					for (let i = 0; i < 2; i++) {
+						const p = ((Math.floor(v) + j) * size + Math.floor(u) + i) * 4;
+						const a = ((i ? u % 1 : 1 - (u % 1)) * (j ? v % 1 : 1 - (v % 1)) * rgba[p + 3]) / 255;
+						for (let k = 0; k < 3; k++) px[offset + k] += a * (rgba[p + k] / 255 - BACKGROUND[k]);
+					}
+			}
+		}
+	}
 	const at = (x: number, y: number): [number, number] => [x * DPR, y * DPR];
 
 	if (s.CONNECTION_OPACITY > 0) {
