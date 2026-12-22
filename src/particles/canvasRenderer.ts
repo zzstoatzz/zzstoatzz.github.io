@@ -11,7 +11,7 @@ export class CanvasRenderer {
 	}
 
 	// Draw all particles from the store, batched by color.
-	drawParticles(s: ParticleStore, count: number) {
+	drawParticles(s: ParticleStore, count: number, backlight: number) {
 		const byColor = new Map<number, number[]>();
 		for (let i = 0; i < count; i++) {
 			const c = s.color[i];
@@ -24,7 +24,9 @@ export class CanvasRenderer {
 		}
 
 		for (const [c, batch] of byColor) {
-			this.ctx.fillStyle = s.paletteHex[c];
+			this.ctx.fillStyle = backlight
+				? `rgb(${s.palette[c].map((v) => Math.round(255 * (v * (1 - backlight) + 0.01 * backlight))).join(",")})`
+				: s.paletteHex[c];
 			this.ctx.beginPath();
 			for (const i of batch) {
 				const x = s.x[i];

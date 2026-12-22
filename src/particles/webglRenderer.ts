@@ -76,6 +76,7 @@ export class WebGLParticleRenderer {
 		const material = new THREE.ShaderMaterial({
 			uniforms: {
 				pixelRatio: { value: this.renderer.getPixelRatio() },
+				backlight: { value: 0 },
 			},
 			vertexShader: `
 				attribute vec3 customColor;
@@ -89,6 +90,7 @@ export class WebGLParticleRenderer {
 				}
 			`,
 			fragmentShader: `
+				uniform float backlight;
 				varying vec3 vColor; varying float radius;
 				void main() {
 					float d = length(gl_PointCoord - 0.5) * ceil(2.0 * radius + 2.0);
@@ -97,7 +99,7 @@ export class WebGLParticleRenderer {
 						float core = 1.0-smoothstep(0.0,0.9*r,d);
 						vec3 finalColor = vColor + vec3(core * 0.08);
 
-					gl_FragColor = vec4(finalColor, alpha);
+					gl_FragColor = vec4(mix(finalColor, vec3(0.01, 0.008, 0.022), backlight), alpha);
 				}
 			`,
 			transparent: true,
@@ -169,7 +171,8 @@ export class WebGLParticleRenderer {
 		this.scene.add(this.connectionsMesh);
 	}
 
-	updateParticles(s: ParticleStore, count: number) {
+	updateParticles(s: ParticleStore, count: number, backlight: number) {
+		this.particlesMesh.material.uniforms.backlight.value = backlight;
 		const geo = this.particlesMesh.geometry;
 		const posArr = attr(geo, "position").array;
 		const xs = s.x;

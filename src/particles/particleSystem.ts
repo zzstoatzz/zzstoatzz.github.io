@@ -81,7 +81,9 @@ export class ParticleSystem {
 	// left alone instead of cleared every frame
 	private overlayDirty = true;
 	private light: LightLayer | null = null;
-	private transferring = false;
+	private readyForSoftwareLight = false;
+	private lampX = 0.34;
+	private lampY = 0.48;
 	private singleColor = false;
 	private touchStartX = 0;
 	private touchStartY = 0;
@@ -240,6 +242,7 @@ export class ParticleSystem {
 	}
 
 	private async initWebGL() {
+		this.readyForSoftwareLight = true;
 		try {
 			const { WebGLParticleRenderer } = await import("./webglRenderer");
 			const renderer = new WebGLParticleRenderer(this.canvas.width, this.canvas.height);
@@ -335,6 +338,16 @@ export class ParticleSystem {
 
 		// anything that can change the picture wakes a resting crowd; the
 		// shape editor redraws its preview as the pointer moves
+		const aim = (e: PointerEvent) => {
+			if (!this.settings.BACKLIGHT || this.shapeEditor.active) return;
+			if (e.target instanceof Element && e.target.closest("button, a, [data-particle-ui], input")) return;
+			const rect = this.canvas.getBoundingClientRect();
+			this.lampX = (e.clientX - rect.left) / rect.width;
+			this.lampY = (e.clientY - rect.top) / rect.height;
+			if (this.resting) this.wake();
+		};
+		document.addEventListener("pointerdown", aim);
+		document.addEventListener("pointermove", aim);
 		document.addEventListener("pointerdown", () => this.wake());
 		document.addEventListener("keydown", () => this.wake());
 		document.addEventListener("pointermove", () => {
@@ -555,33 +568,24 @@ export class ParticleSystem {
 
 		this.settings = this.settingsManager.getAllSettings();
 
-		const lighting = this.settings.LUMINOSITY > 0;
-		if (lighting && !this.light && !this.transferring) {
+		const lampX = this.lampX * this.canvas.width;
+		const lampY = this.lampY * this.canvas.height;
+		const softwareLight = this.readyForSoftwareLight && !this.gpu && !!(this.settings.LUMINOSITY || this.settings.BACKLIGHT);
+		if (softwareLight && !this.light) {
 			this.light = new LightLayer();
-			if (this.gpu) {
-				this.transferring = true;
-				this.gpu.snapshot(this.store).catch((e) => console.warn("particle transfer failed", e)).finally(() => {
-					this.transferring = false;
-				});
-			}
-		} else if (!lighting && this.light) {
+			this.canvas.style.zIndex = "0";
+		} else if (!softwareLight && this.light) {
+			this.canvas.style.zIndex = "10";
 			this.light = null;
-			this.gpu?.truncate(0);
 			this.canvasRenderer.clear(this.canvas.width, this.canvas.height);
 		}
-		if (this.transferring) {
-			this.animationFrameId = requestAnimationFrame((t) => this.animate(t));
-			return;
-		}
-		const layer = this.gpu?.canvas;
-		if (layer && layer.hidden !== lighting) layer.hidden = lighting;
 
 		let drewEffects: boolean;
-		if (this.gpu && this.wasmPhysics && !this.light) {
+		if (this.gpu && this.wasmPhysics) {
 			// --- WebGPU path: zig packs the frame, the gpu steps and draws ---
 			try {
 				this.wasmPhysics.configure(this);
-				this.gpu.frame(deltaTime, this.store, this.settings);
+				this.gpu.frame(deltaTime, this.store, this.settings, lampX, lampY);
 				this.resting = this.gpu.resting;
 			} catch (e) {
 				console.warn("webgpu frame failed, using wasm physics:", e);
@@ -598,16 +602,16 @@ export class ParticleSystem {
 			const conn = this.connections;
 			if (!this.webglRenderer || this.light) this.canvasRenderer.clear(this.canvas.width, this.canvas.height);
 			if (this.light) {
-				this.light.update(this.store, this.shapeField, this.settings.LUMINOSITY);
+				this.light.update(this.store, this.shapeField, this.settings.LUMINOSITY, this.settings.BACKLIGHT, lampX, lampY);
 				this.light.draw(this.ctx);
 			}
 			if (this.webglRenderer) {
-				this.webglRenderer.updateParticles(this.store, this.store.count);
+				this.webglRenderer.updateParticles(this.store, this.store.count, this.settings.BACKLIGHT);
 				this.webglRenderer.uploadConnections(conn.pos, conn.alpha, conn.color, conn.verts, this.settings);
 				this.webglRenderer.render();
 			} else {
 				this.canvasRenderer.drawConnections(conn.pos, conn.alpha, conn.verts, this.settings);
-				this.canvasRenderer.drawParticles(this.store, this.store.count);
+				this.canvasRenderer.drawParticles(this.store, this.store.count, this.settings.BACKLIGHT);
 			}
 			drewEffects = this.drawOverlay(timestamp);
 		}

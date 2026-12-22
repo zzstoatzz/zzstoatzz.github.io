@@ -4,12 +4,15 @@ import type { ShapeField } from "./shapes";
 
 const SIZE = 64;
 const CELLS = SIZE * SIZE;
-const TRANSMISSION = 0.61;
+const STEP = 128 / SIZE;
+const TRANSMISSION = Math.exp(-0.006 * STEP);
+const WARM = [10, 5.1, 2.25];
 
 export class LightField {
 	readonly size = SIZE;
 	private readonly rays = new Radiance(SIZE);
 	private readonly channels = Array.from({ length: 3 }, () => new Float32Array(CELLS));
+	private readonly density = new Float32Array(CELLS);
 	private readonly energy = new Float32Array(CELLS);
 	readonly rgba = new Uint8ClampedArray(CELLS * 4);
 	private cell = 1;
@@ -34,10 +37,18 @@ export class LightField {
 		}
 	}
 
-	update(s: ParticleStore, shapes: ShapeField, luminosity: number) {
+	update(
+		s: ParticleStore,
+		shapes: ShapeField,
+		luminosity: number,
+		backlight = 0,
+		lampX = shapes.width * 0.34,
+		lampY = shapes.height * 0.48,
+	) {
 		const cell = (this.cell = Math.max(shapes.width, shapes.height) / SIZE);
 		this.obstacles(shapes);
 		const { transmission: t, source } = this.rays;
+		this.density.fill(0);
 		for (const channel of this.channels) channel.fill(0);
 		for (let i = 0; i < s.count; i++) {
 			if (!s.radius[i] || (shapes.count && shapes.hitTest(s.x[i], s.y[i]))) continue;
@@ -52,7 +63,12 @@ export class LightField {
 				d = dx * dy * t[p + SIZE + 1];
 			const sum = a + b + c + d;
 			if (!sum) continue;
-			const power = (luminosity * s.radius[i] ** 2) / sum;
+			const area = s.radius[i] ** 2 / sum;
+			this.density[p] += a * area;
+			this.density[p + 1] += b * area;
+			this.density[p + SIZE] += c * area;
+			this.density[p + SIZE + 1] += d * area;
+			const power = (luminosity * area * 0.012) / STEP;
 			const rgb = s.palette[s.color[i]];
 			for (let k = 0; k < 3; k++) {
 				const out = this.channels[k];
@@ -63,10 +79,24 @@ export class LightField {
 				out[p + SIZE + 1] += d * value;
 			}
 		}
+		for (let p = 0; p < CELLS; p++) {
+			if (backlight) {
+				const dx = (p % SIZE) + 0.5 - lampX / cell,
+					dy = Math.floor(p / SIZE) + 0.5 - lampY / cell;
+				const value = (backlight * STEP * Math.exp(-0.72 * (dx * dx + dy * dy)) * t[p]) / TRANSMISSION;
+				for (let k = 0; k < 3; k++) this.channels[k][p] += value * WARM[k];
+			}
+			t[p] *= Math.exp((-2.8 * this.density[p] * STEP) / (cell * cell));
+		}
 		for (const channel of this.channels) {
+			if (!luminosity && channel !== this.channels[0]) {
+				const ratio = WARM[this.channels.indexOf(channel)] / WARM[0];
+				for (let p = 0; p < CELLS; p++) channel[p] = this.channels[0][p] * ratio;
+				continue;
+			}
 			source.set(channel);
 			const incoming = this.rays.solve();
-			for (let p = 0; p < CELLS; p++) channel[p] = ((incoming[p] + source[p] * 4) * t[p]) / TRANSMISSION;
+			for (let p = 0; p < CELLS; p++) channel[p] = incoming[p] * t[p] + source[p] * 3;
 		}
 		const [red, green, blue] = this.channels;
 		for (let p = 0; p < CELLS; p++) {
@@ -74,12 +104,15 @@ export class LightField {
 				g = green[p],
 				b = blue[p];
 			this.energy[p] = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-			const peak = Math.max(r, g, b);
+			const cr = r / (r + 1.7),
+				cg = g / (g + 1.7),
+				cb = b / (b + 1.7);
+			const peak = Math.max(cr, cg, cb);
 			const scale = peak ? 255 / peak : 0;
-			this.rgba[4 * p] = r * scale;
-			this.rgba[4 * p + 1] = g * scale;
-			this.rgba[4 * p + 2] = b * scale;
-			this.rgba[4 * p + 3] = (100 * peak) / (peak + 28);
+			this.rgba[4 * p] = cr * scale;
+			this.rgba[4 * p + 1] = cg * scale;
+			this.rgba[4 * p + 2] = cb * scale;
+			this.rgba[4 * p + 3] = 255 * peak;
 		}
 	}
 
@@ -101,7 +134,7 @@ export class LightField {
 					dy += weight * (e[j === SIZE - 1 ? p : p + SIZE] - e[j ? p - SIZE : p]);
 				}
 			}
-			const force = gain / (4 + Math.hypot(dx, dy));
+			const force = gain / (0.06 + Math.hypot(dx, dy));
 			s.vx[i] += force * dx;
 			s.vy[i] += force * dy;
 		}

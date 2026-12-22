@@ -130,7 +130,7 @@ export class UIController {
 
 		// Group controls by category with updated names and added ELASTICITY
 		const categories: Record<string, SettingKey[]> = {
-			'particles': ['PARTICLE_COUNT', 'AVERAGE_PARTICLE_SIZE', 'LUMINOSITY', 'ELASTICITY'],
+			'particles': ['PARTICLE_COUNT', 'AVERAGE_PARTICLE_SIZE', 'LUMINOSITY', 'BACKLIGHT', 'ELASTICITY'],
 			'forces': ['GRAVITY', 'DRAG', 'ATTRACT', 'SMOOTHING_FACTOR', 'EXPLOSION_RADIUS', 'EXPLOSION_FORCE', 'ENABLE_VORTEX_FORCE'],
 			'color': ['PARTICLE_SINGLE_COLOR', 'PARTICLE_COLOR'],
 			'connections': ['INTERACTION_RADIUS', 'CONNECTION_OPACITY', 'CONNECTION_WIDTH', 'CONNECTION_COLOR']
@@ -178,6 +178,7 @@ export class UIController {
 					`;
 				} else {
 					html += slider(key);
+					if (key === "BACKLIGHT") html += '<p class="section-note">move the light with your pointer or touch.</p>';
 				}
 			}
 
@@ -227,7 +228,7 @@ export class UIController {
 					<p class="section-note" id="colorModeNote"></p>
 					${slider("SPECIES_FORCE", "species")}
 					${slider("LIGHT_ATTRACTION", "species")}
-					<p class="section-note" data-mode="species">with luminosity on, positive values seek light and negative values avoid it.</p>
+					<p class="section-note" data-mode="species">with either light on, positive values seek light and negative values avoid it.</p>
 					<div class="button-row" data-mode="species" style="margin-top: 0;">
 						<button id="newSpecies" class="button">new species</button>
 					</div>

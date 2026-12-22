@@ -1,16 +1,17 @@
 /// <reference types="@webgpu/types" />
 // The WebGPU path: the physics runs as WGSL compute kernels and the particles
-// never leave the gpu. The kernels and every per-frame decision (uniforms,
+// never leave the gpu. The physics kernels and frame parameters (uniforms,
 // substeps, grid size, line budget, rest) live in zig (zig/src/gpu.zig,
 // zig/src/gpu/*.wgsl), reached through the same physics.wasm the cpu path
 // uses. This file is the bridge: it owns the WebGPU objects, moves bytes and
 // records the passes, and draws the particles and lines straight from the
-// buffers the kernels wrote, looking like webglRenderer.ts.
+// buffers the kernels wrote. gpuLight.ts adds optional light transport.
 //
 // The js ParticleStore stays the source of truth for what doesn't move
 // (size and mass, by particle index = id) and for new particles; once
 // uploaded, positions, velocities and colors live only on the gpu, where the
 // dye can change a color. A recolor in js (store.colorVersion) replaces them.
+import { GpuLight } from "./gpuLight";
 import type { Settings } from "./config";
 import { lineCoverage } from "./config";
 import type { ParticleStore } from "./particleStore";
@@ -117,6 +118,7 @@ export class GpuPhysics {
 	private storeVersion = -1;
 	private colorVersion = -1;
 	private lost = false;
+	private light: GpuLight | null = null;
 
 	static async create(w: PhysicsExports & GpuExports, width: number, height: number): Promise<GpuPhysics | null> {
 		if (!("gpu" in navigator) || !navigator.gpu) return null;
@@ -312,34 +314,6 @@ export class GpuPhysics {
 		return u;
 	}
 
-	// Light runs on the CPU. Read back once on entry, in stable particle ID order.
-	async snapshot(store: ParticleStore) {
-		if (!this.n) return;
-		const bytes = this.n * D_SIZE;
-		const colorVersion = this.colorVersion;
-		const copy = this.buffer(bytes, GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST);
-		try {
-			const enc = this.device.createCommandEncoder();
-			enc.copyBufferToBuffer(this.a, 0, copy, 0, bytes);
-			this.device.queue.submit([enc.finish()]);
-			await copy.mapAsync(GPUMapMode.READ);
-			const buf = copy.getMappedRange();
-			const f = new Float32Array(buf);
-			const u = new Uint32Array(buf);
-			for (let k = 0; k < f.length; k += D_SIZE / 4) {
-				const i = u[k + 4];
-				if (i >= store.count) continue;
-				store.x[i] = f[k];
-				store.y[i] = f[k + 1];
-				store.vx[i] = f[k + 2];
-				store.vy[i] = f[k + 3];
-				if (store.colorVersion === colorVersion) store.color[i] = u[k + 5];
-			}
-		} finally {
-			copy.destroy();
-		}
-	}
-
 	// Bring the gpu in line with the store: new particles appended at the end
 	// (their index is their id), and sizes/colors when they changed.
 	sync(store: ParticleStore) {
@@ -420,7 +394,7 @@ export class GpuPhysics {
 
 	// One frame: zig packs the inputs (the wasm settings, mouse and shapes
 	// must be current), the kernels step the particles, then draw.
-	frame(deltaMs: number, store: ParticleStore, settings: Settings) {
+	frame(deltaMs: number, store: ParticleStore, settings: Settings, x: number, y: number) {
 		if (this.lost) return;
 		this.sync(store);
 		const d = this.device;
@@ -469,6 +443,14 @@ export class GpuPhysics {
 		});
 		d.queue.writeBuffer(this.runi, 0, r);
 
+		if (settings.LUMINOSITY || settings.BACKLIGHT) {
+			this.light ??= new GpuLight(d, this.format, this.uni, this.runi, this.shapes);
+			this.light.solve(enc, this.b, this.a, this.n, settings, deltaMs, x, y);
+		} else if (this.light) {
+			this.light.dispose();
+			this.light = null;
+		}
+
 		const draw = enc.beginRenderPass({
 			colorAttachments: [
 				{ view: this.target.createView(), loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, 0] },
@@ -490,9 +472,12 @@ export class GpuPhysics {
 				{ view: this.ctx.getCurrentTexture().createView(), loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, 0] },
 			],
 		});
-		out.setPipeline(this.blit);
-		out.setBindGroup(0, this.blitBg);
-		out.draw(3);
+		if (this.light) this.light.draw(out, this.target);
+		else {
+			out.setPipeline(this.blit);
+			out.setBindGroup(0, this.blitBg);
+			out.draw(3);
+		}
 		out.end();
 
 		const read = !this.stBusy && this.n > 0;

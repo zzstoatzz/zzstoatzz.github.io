@@ -116,3 +116,32 @@ test("a single light fades with distance and obstacles block its path", () => {
 		expect(alpha(1)).toBeGreaterThan(0);
 	}
 });
+
+test("a gap admits distant light and the cast shadow follows the source", () => {
+	const { s, shapes, light } = scene();
+	s.resize(0);
+	const alpha = (x: number, y: number) => light.rgba[(64 * y + x) * 4 + 3];
+	light.update(s, shapes, 0, 1, 155, 325);
+	const open = alpha(52, 32);
+	expect(open).toBeGreaterThan(10);
+	shapes.add("circle", 320, 219, 79);
+	shapes.add("circle", 320, 431, 79);
+	light.update(s, shapes, 0, 1, 155, 325);
+	expect(alpha(52, 32)).toBeGreaterThan(open * 0.65);
+	const shadow = alpha(52, 12);
+	expect(shadow).toBeLessThan(open * 0.1);
+	light.update(s, shapes, 0, 1, 155, 475);
+	expect(alpha(52, 32)).toBeLessThan(open * 0.2);
+});
+
+test("unlit particles absorb the backlight without emitting it", () => {
+	const { s, shapes, light, center } = scene();
+	s.radius[0] = 0;
+	light.update(s, shapes, 0, 1, 105, 325);
+	const open = light.rgba[center + 4 * 10 + 3];
+	s.radius[0] = 12;
+	light.update(s, shapes, 0, 1, 105, 325);
+	expect(light.rgba[center + 4 * 10 + 3]).toBeLessThan(open);
+	light.update(s, shapes, 0, 0);
+	expect(light.rgba.some(Boolean)).toBe(false);
+});
