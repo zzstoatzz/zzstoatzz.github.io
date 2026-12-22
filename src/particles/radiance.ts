@@ -5,6 +5,7 @@ export class Radiance {
 	readonly source: Float32Array;
 	readonly transmission: Float32Array;
 	readonly light: Float32Array;
+	private readonly weights: Float32Array;
 	private readonly left: Int32Array;
 	private readonly right: Int32Array;
 	private readonly lo: Float32Array;
@@ -27,8 +28,9 @@ export class Radiance {
 		const stride = size + 1;
 		let count = 1 + pixels;
 		for (let span = 2; span <= size; span *= 2) count += (size / span) * (2 * span + 1) * stride;
-		this.left = new Int32Array(2 * count);
-		this.right = new Int32Array(2 * count);
+		this.weights = new Float32Array(3 * count);
+		this.left = new Int32Array(3 * count);
+		this.right = new Int32Array(3 * count);
 		let base = 1;
 		let next = 1 + pixels;
 		for (let span = 2; span <= size; span *= 2) {
@@ -43,10 +45,15 @@ export class Radiance {
 					const a = Math.floor(k / 2);
 					const b = k - a;
 					for (let y = 0; y <= size; y++) {
-						this.left[2 * next] = child(x, y, a);
-						this.right[2 * next] = child(x + half, (y + a + stride) % stride, b);
-						this.left[2 * next + 1] = child(x, y, b);
-						this.right[2 * next + 1] = child(x + half, (y + b + stride) % stride, a);
+						const tent = a === b && Math.abs(k) < span;
+						const start = tent ? a - 1 : a;
+						const end = tent ? a + 1 : b;
+						for (let slope = start; slope <= end; slope++) {
+							const j = 3 * next + slope - start;
+							this.left[j] = child(x, y, slope);
+							this.right[j] = child(x + half, (y + slope + stride) % stride, k - slope);
+							this.weights[j] = tent ? (slope === a ? 0.75 : 0.125) : 1 / (end - start + 1);
+						}
 						next++;
 					}
 				}
@@ -65,9 +72,9 @@ export class Radiance {
 		this.fromLeft = new Float32Array(next);
 		this.fromRight = new Float32Array(next);
 		for (let i = next - 1; i > pixels; i--) {
-			for (let j = 2 * i; j <= 2 * i + 1; j++) {
-				this.mass[this.left[j]] += this.mass[i] * 0.5;
-				this.mass[this.right[j]] += this.mass[i] * 0.5;
+			for (let j = 3 * i; j < 3 * i + 3 && this.weights[j]; j++) {
+				this.mass[this.left[j]] += this.mass[i] * this.weights[j];
+				this.mass[this.right[j]] += this.mass[i] * this.weights[j];
 			}
 		}
 	}
@@ -88,27 +95,34 @@ export class Radiance {
 			t[i + 1] = this.transmission[p];
 		}
 		for (let i = first; i < this.root; i++) {
-			const a = left[2 * i],
-				b = right[2 * i],
-				c = left[2 * i + 1],
-				d = right[2 * i + 1];
-			lo[i] = (lo[a] + t[a] * lo[b] + lo[c] + t[c] * lo[d]) * 0.5;
-			hi[i] = (hi[b] + t[b] * hi[a] + hi[d] + t[d] * hi[c]) * 0.5;
-			t[i] = (t[a] * t[b] + t[c] * t[d]) * 0.5;
+			let lower = 0,
+				upper = 0,
+				transmission = 0;
+			for (let j = 3 * i; j < 3 * i + 3 && this.weights[j]; j++) {
+				const a = left[j],
+					b = right[j],
+					w = this.weights[j];
+				lower += w * (lo[a] + t[a] * lo[b]);
+				upper += w * (hi[b] + t[b] * hi[a]);
+				transmission += w * t[a] * t[b];
+			}
+			lo[i] = lower;
+			hi[i] = upper;
+			t[i] = transmission;
 		}
 		l.fill(0);
 		r.fill(0);
 		for (let i = lo.length - 1; i >= first; i--) {
 			// The weighted energy of each join contributes even when both
 			// incoming boundary values are zero.
-			for (let j = 2 * i; j <= 2 * i + 1; j++) {
+			for (let j = 3 * i; j < 3 * i + 3 && this.weights[j]; j++) {
 				const a = left[j],
 					b = right[j];
-				const w = this.mass[i] * 0.5;
-				l[a] += l[i] * 0.5;
-				r[b] += r[i] * 0.5;
-				l[b] += l[i] * t[a] * 0.5 + hi[a] * w;
-				r[a] += r[i] * t[b] * 0.5 + lo[b] * w;
+				const w = this.mass[i] * this.weights[j];
+				l[a] += l[i] * this.weights[j];
+				r[b] += r[i] * this.weights[j];
+				l[b] += l[i] * t[a] * this.weights[j] + hi[a] * w;
+				r[a] += r[i] * t[b] * this.weights[j] + lo[b] * w;
 			}
 		}
 		for (let i = 0; i < first - 1; i++) {
