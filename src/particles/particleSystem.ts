@@ -339,14 +339,13 @@ export class ParticleSystem {
 		// anything that can change the picture wakes a resting crowd; the
 		// shape editor redraws its preview as the pointer moves
 		const aim = (e: PointerEvent) => {
-			if (!this.settings.BACKLIGHT || this.shapeEditor.active) return;
+			if (e.pointerType !== "mouse" || !this.settings.BACKLIGHT || this.shapeEditor.active) return;
 			if (e.target instanceof Element && e.target.closest("button, a, [data-particle-ui], input")) return;
 			const rect = this.canvas.getBoundingClientRect();
 			this.lampX = (e.clientX - rect.left) / rect.width;
 			this.lampY = (e.clientY - rect.top) / rect.height;
 			if (this.resting) this.wake();
 		};
-		document.addEventListener("pointerdown", aim);
 		document.addEventListener("pointermove", aim);
 		document.addEventListener("pointerdown", () => this.wake());
 		document.addEventListener("keydown", () => this.wake());

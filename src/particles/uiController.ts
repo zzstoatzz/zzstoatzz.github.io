@@ -178,7 +178,6 @@ export class UIController {
 					`;
 				} else {
 					html += slider(key);
-					if (key === "BACKLIGHT") html += '<p class="section-note">move the light with your pointer or touch.</p>';
 				}
 			}
 
