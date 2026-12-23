@@ -443,9 +443,9 @@ export class GpuPhysics {
 		});
 		d.queue.writeBuffer(this.runi, 0, r);
 
-		if (settings.BACKLIGHT) {
+		if (settings.BACKLIGHT || settings.FIREFLIES) {
 			this.light ??= new GpuLight(d, this.format, this.uni, this.runi, this.shapes);
-			this.light.solve(enc, this.b, this.a, this.n, settings, deltaMs, x, y);
+			this.light.solve(enc, this.b, this.a, this.n, settings, deltaMs, x, y, this.width, this.height);
 		} else if (this.light) {
 			this.light.dispose();
 			this.light = null;
@@ -467,6 +467,22 @@ export class GpuPhysics {
 			draw.draw(4, this.n);
 		}
 		draw.end();
+		this.present(enc);
+
+		const read = !this.stBusy && this.n > 0;
+		if (read) enc.copyBufferToBuffer(this.st, 0, this.stRead, 0, 16);
+		d.queue.submit([enc.finish()]);
+		if (read) this.readStats();
+	}
+
+	retint(settings: Settings, ms: number) {
+		this.light?.retint(settings, ms);
+		const enc = this.device.createCommandEncoder();
+		this.present(enc);
+		this.device.queue.submit([enc.finish()]);
+	}
+
+	private present(enc: GPUCommandEncoder) {
 		const out = enc.beginRenderPass({
 			colorAttachments: [
 				{ view: this.ctx.getCurrentTexture().createView(), loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, 0] },
@@ -479,11 +495,6 @@ export class GpuPhysics {
 			out.draw(3);
 		}
 		out.end();
-
-		const read = !this.stBusy && this.n > 0;
-		if (read) enc.copyBufferToBuffer(this.st, 0, this.stRead, 0, 16);
-		d.queue.submit([enc.finish()]);
-		if (read) this.readStats();
 	}
 
 	// Feed the step's speed and line counts back to zig, a frame or two late.

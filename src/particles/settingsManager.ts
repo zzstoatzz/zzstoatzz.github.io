@@ -16,7 +16,7 @@ function parseSetting(key: SettingKey, value: string): Settings[SettingKey] | nu
 	const fallback = DEFAULT_SETTINGS[key];
 	if (typeof fallback === "boolean") return value === "true";
 	if (typeof fallback === "string") {
-		if ((key === "PARTICLE_COLOR" || key === "CONNECTION_COLOR") && !/^#[0-9a-f]{6}$/i.test(value)) return null;
+		if ((key === "PARTICLE_COLOR" || key === "CONNECTION_COLOR" || key === "LIGHT_COLOR") && !/^#[0-9a-f]{6}$/i.test(value)) return null;
 		const { options } = RANGES[key];
 		return !options || options.includes(value) ? value : null;
 	}

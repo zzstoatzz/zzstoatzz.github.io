@@ -105,5 +105,5 @@ fn resolve(@builtin(global_invocation_id) id:vec3u){
     sum+=a.lo.x+a.hi.x+b.lo.x+b.hi.x;
   }
   let cell=scene[id.x];
-  textureStore(field,vec2u(x,y),vec4f((sum*cell.y+cell.x*3.0)*vec3f(10,5.1,2.25),1));
+  textureStore(field,vec2u(x,y),vec4f(sum*cell.y+cell.x*3.0,0,0,1));
 }

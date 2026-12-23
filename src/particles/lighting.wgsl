@@ -1,5 +1,5 @@
 struct Render { size: vec4f }
-struct Light { pos: vec2f, strength: f32, attraction: f32, dt: f32 }
+struct Light { pos: vec2f, strength: f32, attraction: f32, dt: f32, fireflies: f32, loss: f32, tint: vec3f }
 @group(0) @binding(1) var<uniform> ru: Render;
 @group(0) @binding(2) var<uniform> lamp: Light;
 @group(0) @binding(3) var<storage,read> particles: array<P>;
@@ -13,9 +13,10 @@ struct Light { pos: vec2f, strength: f32, attraction: f32, dt: f32 }
 
 // Accumulate area in fixed point. Even 30,000 particles at the maximum
 // radius (32px) fit in a single u32 bin at this scale.
-fn addArea(q:vec2u,area:f32) {
+fn addArea(q:vec2u,weight:f32,area:f32,lit:bool) {
   let i=q.y*N+q.x;
-  atomicAdd(&bins[i],u32(round(area*128.0)));
+  atomicAdd(&bins[i],u32(round(weight*area*128.0)));
+  if(lit){atomicAdd(&bins[i+N*N],u32(round(weight*65536.0)));}
 }
 
 @compute @workgroup_size(128)
@@ -26,10 +27,11 @@ fn deposit(@builtin(global_invocation_id) id:vec3u){
   let q=vec2u(xy);
   let d=fract(xy);
   let a=p.radius*p.radius;
-  addArea(q,a*(1-d.x)*(1-d.y));
-  addArea(q+vec2u(1,0),a*d.x*(1-d.y));
-  addArea(q+vec2u(0,1),a*(1-d.x)*d.y);
-  addArea(q+vec2u(1),a*d.x*d.y);
+  let lit=p.id<EMITTERS && a>0;
+  addArea(q,(1-d.x)*(1-d.y),a,lit);
+  addArea(q+vec2u(1,0),d.x*(1-d.y),a,lit);
+  addArea(q+vec2u(0,1),(1-d.x)*d.y,a,lit);
+  addArea(q+vec2u(1),d.x*d.y,a,lit);
 }
 
 @compute @workgroup_size(128)
@@ -51,16 +53,17 @@ fn raster(@builtin(global_invocation_id) id:vec3u){
   }
   let area=f32(atomicLoad(&bins[i]))/128.0;
   let d=(p-lamp.pos)/cell;
-  let source=exp(-dot(d,d)*0.72)*lamp.strength;
-  let t=exp(-0.006-2.8*area/(cell*cell));
+  let flies=f32(atomicLoad(&bins[i+N*N]))/65536.0;
+  let source=exp(-dot(d,d)*0.72)*lamp.strength+1.4*lamp.fireflies*flies;
+  let t=exp(-0.006-lamp.loss*area/(cell*cell));
   scene[i]=open*vec2f(source,t);
 }
 
-fn sampleLight(p:vec2f)->vec3f {
-  return textureSampleLevel(radiance,linearSampler,p/max(ru.size.x,ru.size.y),0).rgb;
+fn sampleLight(p:vec2f)->f32 {
+  return textureSampleLevel(radiance,linearSampler,p/max(ru.size.x,ru.size.y),0).r;
 }
 fn energy(p:vec2f)->f32 {
-  return dot(sampleLight(p),vec3f(0.2126,0.7152,0.0722));
+  return sampleLight(p)*5.94;
 }
 
 @compute @workgroup_size(128)
@@ -80,9 +83,9 @@ fn steer(@builtin(global_invocation_id) id:vec3u){
 @fragment fn composite(@builtin(position) pos:vec4f)->@location(0) vec4f {
   let particlesHere=textureLoad(src,vec2i(pos.xy),0);
   let p=pos.xy/ru.size.w;
-  let light=sampleLight(p);
+  let light=sampleLight(p)*lamp.tint;
   let color=light/(light+vec3f(1.7));
   let a=max(color.r,max(color.g,color.b));
-  let ink=mix(particlesHere.rgb,vec3f(0.01,0.008,0.022)*particlesHere.a,lamp.strength);
+  let ink=mix(particlesHere.rgb,vec3f(0.01,0.008,0.022)*particlesHere.a,max(lamp.strength,lamp.fireflies));
   return vec4f(ink+color*(1-particlesHere.a),particlesHere.a+a*(1-particlesHere.a));
 }

@@ -1,3 +1,5 @@
+import { DEFAULT_SETTINGS } from "./config";
+import { absorption, EMITTERS, lightColor } from "./illumination";
 import { Radiance } from "./radiance";
 import type { ParticleStore } from "./particleStore";
 import type { ShapeField } from "./shapes";
@@ -6,13 +8,12 @@ const SIZE = 64;
 const CELLS = SIZE * SIZE;
 const STEP = 128 / SIZE;
 const TRANSMISSION = Math.exp(-0.006 * STEP);
-const WARM = [10, 5.1, 2.25];
 
 export class LightField {
 	readonly size = SIZE;
 	private readonly rays = new Radiance(SIZE);
 	private readonly density = new Float32Array(CELLS);
-	private readonly energy = new Float32Array(CELLS);
+	private readonly intensity = new Float32Array(CELLS);
 	readonly rgba = new Uint8ClampedArray(CELLS * 4);
 	private cell = 1;
 
@@ -42,10 +43,14 @@ export class LightField {
 		backlight: number,
 		lampX = shapes.width * 0.34,
 		lampY = shapes.height * 0.48,
+		settings = DEFAULT_SETTINGS,
+		ms = 0,
 	) {
 		const cell = (this.cell = Math.max(shapes.width, shapes.height) / SIZE);
 		this.obstacles(shapes);
 		const { transmission: t, source } = this.rays;
+		const loss = absorption(settings, shapes.width, shapes.height);
+		source.fill(0);
 		this.density.fill(0);
 		for (let i = 0; i < s.count; i++) {
 			if (!s.radius[i] || (shapes.count && shapes.hitTest(s.x[i], s.y[i]))) continue;
@@ -65,20 +70,34 @@ export class LightField {
 			this.density[p + 1] += b * area;
 			this.density[p + SIZE] += c * area;
 			this.density[p + SIZE + 1] += d * area;
+			if (i < EMITTERS && settings.FIREFLIES) {
+				const power = (1.4 * settings.FIREFLIES) / (STEP * TRANSMISSION);
+				source[p] += a * power;
+				source[p + 1] += b * power;
+				source[p + SIZE] += c * power;
+				source[p + SIZE + 1] += d * power;
+			}
 		}
 		for (let p = 0; p < CELLS; p++) {
 			const dx = (p % SIZE) + 0.5 - lampX / cell,
 				dy = Math.floor(p / SIZE) + 0.5 - lampY / cell;
-			source[p] = (backlight * STEP * Math.exp(-0.72 * (dx * dx + dy * dy)) * t[p]) / TRANSMISSION;
-			t[p] *= Math.exp((-2.8 * this.density[p] * STEP) / (cell * cell));
+			source[p] += (backlight * STEP * Math.exp(-0.72 * (dx * dx + dy * dy)) * t[p]) / TRANSMISSION;
+			t[p] *= Math.exp((-loss * this.density[p] * STEP) / (cell * cell));
 		}
 		const incoming = this.rays.solve();
 		for (let p = 0; p < CELLS; p++) {
-			const intensity = incoming[p] * t[p] + source[p] * 3;
-			const r = intensity * WARM[0],
-				g = intensity * WARM[1],
-				b = intensity * WARM[2];
-			this.energy[p] = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+			this.intensity[p] = incoming[p] * t[p] + source[p] * 3;
+		}
+		this.retint(settings, ms);
+	}
+
+	retint(settings: typeof DEFAULT_SETTINGS, ms: number) {
+		const tint = lightColor(settings, ms);
+		for (let p = 0; p < CELLS; p++) {
+			const intensity = this.intensity[p];
+			const r = intensity * tint[0],
+				g = intensity * tint[1],
+				b = intensity * tint[2];
 			const cr = r / (r + 1.7),
 				cg = g / (g + 1.7),
 				cb = b / (b + 1.7);
@@ -92,7 +111,7 @@ export class LightField {
 	}
 
 	steer(s: ParticleStore, attraction: number, ms: number) {
-		const e = this.energy;
+		const e = this.intensity;
 		const gain = attraction * Math.min(ms * 0.06, 2) * 0.25;
 		for (let i = 0; i < s.count; i++) {
 			const x = Math.max(0, Math.min(SIZE - 1.001, s.x[i] / this.cell - 0.5));
@@ -107,7 +126,7 @@ export class LightField {
 					dy += weight * (e[j === SIZE - 1 ? p : p + SIZE] - e[j ? p - SIZE : p]);
 				}
 			}
-			const force = gain / (0.06 + Math.hypot(dx, dy));
+			const force = gain / (0.06 / 5.94 + Math.hypot(dx, dy));
 			s.vx[i] += force * dx;
 			s.vy[i] += force * dy;
 		}

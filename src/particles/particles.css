@@ -780,3 +780,36 @@
 	text-underline-offset: 2px !important;
 	cursor: pointer !important;
 }
+
+.lamp-options label,
+.lamp-position label {
+	gap: 10px;
+}
+@media (hover: none) {
+	.particle-controls .lamp-position label {
+		display: none;
+	}
+}
+#lampPad {
+	width: 100%;
+	height: 92px;
+	border: 1px solid var(--edge);
+	border-radius: 15px;
+	touch-action: none;
+	cursor: crosshair;
+	background:
+		radial-gradient(circle at var(--x) var(--y), white 2px, var(--tint) 5px, transparent 6px),
+		radial-gradient(circle at var(--x) var(--y), color-mix(in srgb, var(--tint) 55%, transparent), transparent 56px),
+		radial-gradient(#ffffff30 1px, transparent 1px) center / 14px 14px,
+		#09091799;
+}
+
+.particle-controls .lamp-position,
+.particle-controls .lamp-options {
+	min-height: 44px;
+}
+@media (hover: none) {
+	.particle-controls .lamp-position {
+		min-height: 32px;
+	}
+}

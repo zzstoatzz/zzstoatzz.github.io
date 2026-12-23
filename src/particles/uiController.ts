@@ -12,6 +12,7 @@ import { PresetPanel } from "./presetPanel";
 // the few settings whose key names read badly; the rest use the key itself
 const LABELS: Partial<Record<SettingKey, string>> = {
 	AVERAGE_PARTICLE_SIZE: "particle size",
+	FIREFLIES: "fireflies · 5 moving lights",
 	EXPLOSION_FORCE: "touch force",
 	EXPLOSION_RADIUS: "touch radius",
 	SMOOTHING_FACTOR: "softening",
@@ -130,7 +131,8 @@ export class UIController {
 
 		// Group controls by category with updated names and added ELASTICITY
 		const categories: Record<string, SettingKey[]> = {
-			'particles': ['PARTICLE_COUNT', 'AVERAGE_PARTICLE_SIZE', 'BACKLIGHT', 'ELASTICITY'],
+			'particles': ['PARTICLE_COUNT', 'AVERAGE_PARTICLE_SIZE', 'ELASTICITY'],
+			'lighting': ['BACKLIGHT', 'FIREFLIES'],
 			'forces': ['GRAVITY', 'DRAG', 'ATTRACT', 'SMOOTHING_FACTOR', 'EXPLOSION_RADIUS', 'EXPLOSION_FORCE', 'ENABLE_VORTEX_FORCE'],
 			'color': ['PARTICLE_SINGLE_COLOR', 'PARTICLE_COLOR'],
 			'connections': ['INTERACTION_RADIUS', 'CONNECTION_OPACITY', 'CONNECTION_WIDTH', 'CONNECTION_COLOR']
@@ -181,6 +183,20 @@ export class UIController {
 				}
 			}
 
+			if (category === "lighting") {
+				html += `
+					<div class="control-group lamp-options">
+						<label>color<input type="color" id="LIGHT_COLOR" class="color-picker"></label>
+						<label>rainbow<input type="checkbox" id="RAINBOW"></label>
+					</div>
+					<div class="control-group lamp-position">
+						<span>move backlight</span>
+						<label>follow mouse<input type="checkbox" id="FOLLOW_MOUSE"></label>
+					</div>
+					<button type="button" id="lampPad" aria-label="move backlight with arrow keys"></button>
+				`;
+			}
+
 			if (category === 'color') {
 				html += `
 					<div class="button-row" style="margin-top: 0;">
@@ -227,7 +243,7 @@ export class UIController {
 					<p class="section-note" id="colorModeNote"></p>
 					${slider("SPECIES_FORCE", "species")}
 					${slider("LIGHT_ATTRACTION", "species")}
-					<p class="section-note" data-mode="species">with backlight on, positive values seek light and negative values avoid it.</p>
+					<p class="section-note" data-mode="species">with lighting on, positive values seek light and negative values avoid it.</p>
 					<div class="button-row" data-mode="species" style="margin-top: 0;">
 						<button id="newSpecies" class="button">new species</button>
 					</div>
@@ -237,7 +253,52 @@ export class UIController {
 		`;
 	}
 
+	private updateLamp() {
+		const s = this.system.settings;
+		const pad = document.getElementById("lampPad")!;
+		pad.style.setProperty("--x", s.LIGHT_X * 100 + "%");
+		pad.style.setProperty("--y", s.LIGHT_Y * 100 + "%");
+		pad.style.setProperty("--tint", s.RAINBOW ? "#fff" : s.LIGHT_COLOR);
+		for (const key of ["RAINBOW", "FOLLOW_MOUSE"] as const) {
+			(document.getElementById(key) as HTMLInputElement).checked = s[key];
+		}
+	}
+
+	private bindLamp() {
+		const pad = document.getElementById("lampPad")!;
+		const place = (x: number, y: number) => {
+			this.onSettingChange("FOLLOW_MOUSE", false);
+			this.onSettingChange("LIGHT_X", Math.round(x * 1000) / 1000);
+			this.onSettingChange("LIGHT_Y", Math.round(y * 1000) / 1000);
+			if (!this.system.settings.BACKLIGHT) {
+				this.onSettingChange("BACKLIGHT", 1);
+				this.sliders.get("BACKLIGHT")?.(1);
+			}
+			this.updateLamp();
+		};
+		const move = (e: PointerEvent) => {
+			if (!pad.hasPointerCapture(e.pointerId)) return;
+			const rect = pad.getBoundingClientRect();
+			place((e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height);
+		};
+		pad.addEventListener("pointerdown", e => {
+			if (!e.isPrimary || e.button !== 0) return;
+			pad.setPointerCapture(e.pointerId);
+			move(e);
+		});
+		pad.addEventListener("pointermove", move);
+		pad.addEventListener("keydown", e => {
+			const s = this.system.settings;
+			const dx = Number(e.key === "ArrowRight") - Number(e.key === "ArrowLeft");
+			const dy = Number(e.key === "ArrowDown") - Number(e.key === "ArrowUp");
+			if (!dx && !dy) return;
+			e.preventDefault();
+			place(s.LIGHT_X + dx * 0.02, s.LIGHT_Y + dy * 0.02);
+		});
+	}
+
 	bindEvents() {
+		this.bindLamp();
 		for (const input of document.querySelectorAll<HTMLInputElement>(".particle-controls .slider-input")) {
 			const key = input.id as SettingKey;
 			const output = document.getElementById(key + "_VALUE")!;
@@ -245,12 +306,16 @@ export class UIController {
 		}
 
 		// Set up special controls: color pickers
-		for (const colorKey of ["CONNECTION_COLOR", "PARTICLE_COLOR"] as const) {
+		for (const colorKey of ["CONNECTION_COLOR", "PARTICLE_COLOR", "LIGHT_COLOR"] as const) {
 			const colorPicker = document.getElementById(colorKey);
 			if (!colorPicker) continue;
 			const handleColorChange = () => {
 				const value = newColorPicker.value;
 				this.onSettingChange(colorKey, value);
+				if (colorKey === "LIGHT_COLOR") {
+					this.onSettingChange("RAINBOW", false);
+					this.updateLamp();
+				}
 
 				// picking a particle color means you want one color
 				const single = document.getElementById("PARTICLE_SINGLE_COLOR") as HTMLInputElement | null;
@@ -276,11 +341,12 @@ export class UIController {
 		}
 		
 		// Checkbox controls
-		for (const checkboxKey of ["ENABLE_VORTEX_FORCE", "PARTICLE_SINGLE_COLOR"] as const) {
+		for (const checkboxKey of ["ENABLE_VORTEX_FORCE", "PARTICLE_SINGLE_COLOR", "RAINBOW", "FOLLOW_MOUSE"] as const) {
 			const checkbox = document.getElementById(checkboxKey);
 			if (!checkbox) continue;
 			const handleCheckboxChange = () => {
 				this.onSettingChange(checkboxKey, newCheckbox.checked);
+				if (checkboxKey === "RAINBOW") this.updateLamp();
 			};
 
 			const newCheckbox = checkbox.cloneNode(true) as HTMLInputElement;
@@ -463,6 +529,7 @@ export class UIController {
 	}
 
 	updateUI(settings: Settings) {
+		this.updateLamp();
 		const mode = settings.COLOR_MODE;
 		for (const button of document.querySelectorAll<HTMLElement>("[data-color-mode]")) {
 			const on = button.dataset.colorMode === mode;

@@ -339,8 +339,8 @@ export class ParticleSystem {
 		// anything that can change the picture wakes a resting crowd; the
 		// shape editor redraws its preview as the pointer moves
 		const aim = (e: PointerEvent) => {
-			if (e.pointerType !== "mouse" || !this.settings.BACKLIGHT || this.shapeEditor.active) return;
-			if (e.target instanceof Element && e.target.closest("button, a, [data-particle-ui], input")) return;
+			if (e.pointerType !== "mouse" || !this.settings.FOLLOW_MOUSE || !this.settings.BACKLIGHT || this.shapeEditor.active) return;
+			if (e.target instanceof Element && e.target.closest("button, a, [data-particle-ui], .particle-controls, input")) return;
 			const rect = this.canvas.getBoundingClientRect();
 			this.lampX = (e.clientX - rect.left) / rect.width;
 			this.lampY = (e.clientY - rect.top) / rect.height;
@@ -354,6 +354,7 @@ export class ParticleSystem {
 		});
 
 		document.addEventListener("mousedown", (e) => {
+			if (e.target instanceof Element && e.target.closest(".particle-controls")) return;
 			if (this.shapeEditor.active) return;
 			if (this.isPointInCanvas(e.clientX, e.clientY)) {
 				this.isMouseDown = true;
@@ -480,6 +481,12 @@ export class ParticleSystem {
 	}
 
 	private applySettings(settings: Settings) {
+		const previous = this.settings;
+		if (!previous || settings.LIGHT_X !== previous.LIGHT_X || settings.LIGHT_Y !== previous.LIGHT_Y ||
+			!settings.FOLLOW_MOUSE || !settings.BACKLIGHT) {
+			this.lampX = settings.LIGHT_X;
+			this.lampY = settings.LIGHT_Y;
+		}
 		this.settings = { ...settings };
 		this.wake();
 
@@ -489,8 +496,10 @@ export class ParticleSystem {
 		}
 
 		const s = this.store;
-		for (let i = 0; i < s.count; i++) applyParticleSettings(s, i, settings);
-		s.version++;
+		if (settings.AVERAGE_PARTICLE_SIZE !== previous?.AVERAGE_PARTICLE_SIZE) {
+			for (let i = 0; i < s.count; i++) applyParticleSettings(s, i, settings);
+			s.version++;
+		}
 
 		s.setCustomColor(settings.PARTICLE_COLOR);
 		const single = settings.PARTICLE_SINGLE_COLOR;
@@ -565,11 +574,9 @@ export class ParticleSystem {
 		// never negative: a restarted loop starts from timestamp 0
 		const deltaTime = Math.max(0, Math.min(elapsed, 100));
 
-		this.settings = this.settingsManager.getAllSettings();
-
 		const lampX = this.lampX * this.canvas.width;
 		const lampY = this.lampY * this.canvas.height;
-		const softwareLight = this.readyForSoftwareLight && !this.gpu && !!this.settings.BACKLIGHT;
+		const softwareLight = this.readyForSoftwareLight && !this.gpu && !!(this.settings.BACKLIGHT || this.settings.FIREFLIES);
 		if (softwareLight && !this.light) {
 			this.light = new LightLayer();
 			this.canvas.style.zIndex = "0";
@@ -601,16 +608,16 @@ export class ParticleSystem {
 			const conn = this.connections;
 			if (!this.webglRenderer || this.light) this.canvasRenderer.clear(this.canvas.width, this.canvas.height);
 			if (this.light) {
-				this.light.update(this.store, this.shapeField, this.settings.BACKLIGHT, lampX, lampY);
+				this.light.update(this.store, this.shapeField, this.settings.BACKLIGHT, lampX, lampY, this.settings, timestamp);
 				this.light.draw(this.ctx);
 			}
 			if (this.webglRenderer) {
-				this.webglRenderer.updateParticles(this.store, this.store.count, this.settings.BACKLIGHT);
+				this.webglRenderer.updateParticles(this.store, this.store.count, Math.max(this.settings.BACKLIGHT, this.settings.FIREFLIES));
 				this.webglRenderer.uploadConnections(conn.pos, conn.alpha, conn.color, conn.verts, this.settings);
 				this.webglRenderer.render();
 			} else {
 				this.canvasRenderer.drawConnections(conn.pos, conn.alpha, conn.verts, this.settings);
-				this.canvasRenderer.drawParticles(this.store, this.store.count, this.settings.BACKLIGHT);
+				this.canvasRenderer.drawParticles(this.store, this.store.count, Math.max(this.settings.BACKLIGHT, this.settings.FIREFLIES));
 			}
 			drewEffects = this.drawOverlay(timestamp);
 		}
@@ -618,10 +625,35 @@ export class ParticleSystem {
 		// at rest with nothing animating on top, the last frame stays on screen
 		// and the loop stops until wake()
 		const ed = this.shapeEditor;
+		const cycling = this.settings.RAINBOW && (this.settings.BACKLIGHT || this.settings.FIREFLIES);
 		const still = this.resting && !drewEffects && !this.isMouseDown && !ed.active && ed.preview === null && ed.selected === null;
-		if (still) return;
+		if (still) {
+			if (cycling) this.cycleLight(timestamp);
+			return;
+		}
 		this.resting = false;
 		this.animationFrameId = requestAnimationFrame((t) => this.animate(t));
+	}
+
+	// Settled scenes only need a new tint. Reuse the last ray field and particle image.
+	private cycleLight(last: number) {
+		this.animationFrameId = requestAnimationFrame((time) => {
+			this.animationFrameId = null;
+			if (!this.resting) return this.animate(time);
+			if (time - last < 32) return this.cycleLight(last);
+			if (this.gpu) this.gpu.retint(this.settings, time);
+			else if (this.light) {
+				this.canvasRenderer.clear(this.canvas.width, this.canvas.height);
+				this.light.retint(this.settings, time);
+				this.light.draw(this.ctx);
+				if (!this.webglRenderer) {
+					const c = this.connections;
+					this.canvasRenderer.drawConnections(c.pos, c.alpha, c.verts, this.settings);
+					this.canvasRenderer.drawParticles(this.store, this.store.count, Math.max(this.settings.BACKLIGHT, this.settings.FIREFLIES));
+				}
+			}
+			this.cycleLight(time);
+		});
 	}
 
 	// Shapes and mouse effects, on the overlay above the particles. Returns

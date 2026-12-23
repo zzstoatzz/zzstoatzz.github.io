@@ -1,3 +1,4 @@
+import { absorption, EMITTERS, lightColor } from "./illumination";
 import transport from "./transport.wgsl?raw";
 import lighting from "./lighting.wgsl?raw";
 import common from "../../zig/src/gpu/common.wgsl?raw";
@@ -49,7 +50,7 @@ export class GpuLight {
 			this.buffers.push(b);
 			return b;
 		};
-		const module = (code: string) => device.createShaderModule({ code: `const N = ${N}u;\n` + code });
+		const module = (code: string) => device.createShaderModule({ code: `const N = ${N}u; const EMITTERS = ${EMITTERS}u;\n` + code });
 		const compute = (module: GPUShaderModule, entryPoint: string) =>
 			device.createComputePipeline({ layout: "auto", compute: { module, entryPoint } });
 		const stage = (pipeline: GPUComputePipeline, res: Resources, n: number) => ({
@@ -66,8 +67,8 @@ export class GpuLight {
 			vertex: { module: sceneModule, entryPoint: "full" },
 			fragment: { module: sceneModule, entryPoint: "composite", targets: [{ format }] },
 		});
-		this.bins = allocate(4 * pixels, B.STORAGE | B.COPY_DST);
-		this.params = allocate(32, B.UNIFORM | B.COPY_DST);
+		this.bins = allocate(8 * pixels, B.STORAGE | B.COPY_DST);
+		this.params = allocate(48, B.UNIFORM | B.COPY_DST);
 		const scene = allocate(8 * pixels);
 		this.field = device.createTexture({
 			size: [N, N],
@@ -116,6 +117,8 @@ export class GpuLight {
 		dt: number,
 		x: number,
 		y: number,
+		width: number,
+		height: number,
 	) {
 		const r = this.resources;
 		if (this.particles !== sorted) {
@@ -134,7 +137,10 @@ export class GpuLight {
 		this.device.queue.writeBuffer(
 			this.params,
 			0,
-			new Float32Array([x, y, settings.BACKLIGHT, attraction, dt]),
+			new Float32Array([
+				x, y, settings.BACKLIGHT, attraction, dt, settings.FIREFLIES,
+				absorption(settings, width, height), 0, ...lightColor(settings, performance.now()), 0,
+			]),
 		);
 		enc.clearBuffer(this.bins);
 		const pass = enc.beginComputePass();
@@ -147,6 +153,10 @@ export class GpuLight {
 		for (const k of this.passes) run(k.pipeline, k.group, k.count);
 		if (attraction) run(this.steer, this.steerGroup, groups(n));
 		pass.end();
+	}
+
+	retint(settings: Settings, ms: number) {
+		this.device.queue.writeBuffer(this.params, 32, new Float32Array(lightColor(settings, ms)));
 	}
 
 	draw(pass: GPURenderPassEncoder, target: GPUTexture) {

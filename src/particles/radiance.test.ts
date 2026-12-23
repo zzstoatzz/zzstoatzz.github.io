@@ -1,3 +1,5 @@
+import { DEFAULT_SETTINGS } from "./config";
+import { absorption, lightColor } from "./illumination";
 import { ShapeField } from "./shapes";
 import { ParticleStore } from "./particleStore";
 import { LightField } from "./light";
@@ -134,4 +136,50 @@ test("unlit particles absorb the backlight without emitting it", () => {
 	expect(light.rgba[center + 4 * 10 + 3]).toBeLessThan(open);
 	light.update(s, shapes, 0);
 	expect(light.rgba.some(Boolean)).toBe(false);
+});
+
+test("fireflies move with particles, cast shadows and keep a fixed source count", () => {
+	const { s, shapes, light, center } = scene(6);
+	const settings = { ...DEFAULT_SETTINGS, FIREFLIES: 1, LIGHT_COLOR: "#00ffff" };
+	const alpha = () => light.rgba[center + 4 * 20 + 3];
+	const draw = () => light.update(s, shapes, 0, 0, 0, settings);
+	s.radius.fill(0);
+	s.radius[5] = 1;
+	draw();
+	expect(light.rgba.some(Boolean)).toBe(false);
+	s.radius[0] = 1;
+	draw();
+	expect(alpha()).toBeGreaterThan(0);
+	expect(light.rgba[center]).toBe(0);
+	expect(light.rgba[center + 2]).toBe(255);
+	shapes.add("square", 305, 325, 65);
+	draw();
+	expect(alpha()).toBe(0);
+	s.x[0] = 405;
+	draw();
+	expect(alpha()).toBeGreaterThan(200);
+});
+
+test("a saved light position and tint survive a share link, invalid colors do not", () => {
+	const look = { LIGHT_X: 0.75, LIGHT_Y: 0.27, FOLLOW_MOUSE: false, LIGHT_COLOR: "#893abc", RAINBOW: true, FIREFLIES: 0.6 };
+	expect(settingsFromQuery(queryOf(look))).toEqual(look);
+	expect(settingsFromQuery("LIGHT_COLOR=red&LIGHT_X=8&LIGHT_Y=-1")).toEqual({ LIGHT_X: 1, LIGHT_Y: 0 });
+});
+
+test("rainbow cycles continuously and retinting leaves the ray field reusable", () => {
+	const { s, shapes, light } = scene();
+	const settings = { ...DEFAULT_SETTINGS, RAINBOW: true };
+	light.update(s, shapes, 1, 205, 325, settings);
+	const red = light.rgba.slice();
+	light.retint(settings, 6000);
+	expect(light.rgba).not.toEqual(red);
+	light.retint(settings, 18000);
+	expect(light.rgba).toEqual(red);
+	expect(lightColor(DEFAULT_SETTINGS, 6000)).toEqual(lightColor(DEFAULT_SETTINGS, 0));
+});
+
+test("doubling a dense crowd preserves overall transmission", () => {
+	const loss = (count: number) => absorption({ ...DEFAULT_SETTINGS, PARTICLE_COUNT: count }, 390, 844);
+	expect(loss(6000) * 2).toBeCloseTo(loss(3000));
+	expect(loss(3000)).toBeLessThan(loss(500));
 });

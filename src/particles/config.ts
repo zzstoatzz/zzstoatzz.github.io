@@ -4,6 +4,12 @@ export interface Settings {
 	PARTICLE_COUNT: number;
 	AVERAGE_PARTICLE_SIZE: number;
 	BACKLIGHT: number;
+	LIGHT_COLOR: string;
+	RAINBOW: boolean;
+	FIREFLIES: number;
+	LIGHT_X: number;
+	LIGHT_Y: number;
+	FOLLOW_MOUSE: boolean;
 	DRAG: number;
 	EXPLOSION_RADIUS: number;
 	EXPLOSION_FORCE: number;
@@ -57,6 +63,12 @@ export const RANGES: { [K in SettingKey]: Range<Settings[K]> } = {
 	PARTICLE_COUNT: { min: 50, max: 30000, shoulder: 15000, step: 50, default: 1500 },
 	AVERAGE_PARTICLE_SIZE: { min: 0, max: 20, shoulder: 6, step: 0.01, default: 1.5 },
 	BACKLIGHT: { min: 0, max: 1, step: 0.01, default: 0 },
+	LIGHT_COLOR: { default: "#ffb679" },
+	RAINBOW: { default: false },
+	FIREFLIES: { min: 0, max: 1, step: 0.01, default: 0 },
+	LIGHT_X: { min: 0, max: 1, step: 0.001, default: 0.34 },
+	LIGHT_Y: { min: 0, max: 1, step: 0.001, default: 0.48 },
+	FOLLOW_MOUSE: { default: true },
 	DRAG: { min: 0, max: 0.8, shoulder: 0.2, step: 0.005, default: 0.01 },
 	EXPLOSION_RADIUS: { min: 50, max: 1500, shoulder: 500, step: 10, default: 250 },
 	EXPLOSION_FORCE: { min: 0, max: 30, shoulder: 7.5, step: 0.05, default: 0.5 },
