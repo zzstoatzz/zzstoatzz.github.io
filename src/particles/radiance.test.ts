@@ -5,11 +5,12 @@ import { expect, test } from "bun:test";
 import { Radiance } from "./radiance";
 import { queryOf, settingsFromQuery } from "./settingsManager";
 
-test("luminosity composes with every color mode and preserves signed attraction", () => {
+test("backlight composes with every color mode and preserves signed attraction", () => {
 	for (const mode of ["off", "species", "dye"] as const) {
-		const look = { COLOR_MODE: mode, LUMINOSITY: 0.41, LIGHT_ATTRACTION: -0.7 };
+		const look = { COLOR_MODE: mode, BACKLIGHT: 0.41, LIGHT_ATTRACTION: -0.7 };
 		expect(settingsFromQuery(queryOf(look))).toEqual(look);
 	}
+	expect(settingsFromQuery("LUMINOSITY=1&BACKLIGHT=0.5")).toEqual({ BACKLIGHT: 0.5 });
 	expect(settingsFromQuery("COLOR_MODE=light")).toEqual({});
 });
 
@@ -59,39 +60,29 @@ function scene(count = 1) {
 	return { s, shapes, light, center };
 }
 
-test("equal total area emits equally, independent of IDs and clustering", () => {
-	const { s, shapes, light, center } = scene(4);
+test("only particle area affects shadows, regardless of color or clustering", () => {
+	const { s, shapes, light } = scene(4);
 	light.update(s, shapes, 0.5);
 	const cluster = light.rgba.slice();
-	expect(cluster[center + 3]).toBeGreaterThan(0);
 	s.radius.fill(0);
 	s.radius[3] = 2;
-	light.update(s, shapes, 0.5);
-	expect(light.rgba).toEqual(cluster);
 	s.color[3] = 1;
 	light.update(s, shapes, 0.5);
-	expect(light.rgba[center]).toBe(0);
-	expect(light.rgba[center + 2]).toBe(255);
-	light.update(s, shapes, 0);
-	expect(light.rgba.every((v) => !v)).toBe(true);
+	expect(light.rgba).toEqual(cluster);
 });
 
-test("every particle contributes its current color and brighter settings increase output", () => {
-	const { s, shapes, light, center } = scene(2);
-	s.color[1] = 1;
+test("backlight intensity controls brightness", () => {
+	const { s, shapes, light, center } = scene();
 	light.update(s, shapes, 0.25);
 	const alpha = light.rgba[center + 3];
-	expect(light.rgba[center]).toBe(255);
-	expect(light.rgba[center + 2]).toBe(255);
+	expect(alpha).toBeGreaterThan(0);
 	light.update(s, shapes, 1);
 	expect(light.rgba[center + 3]).toBeGreaterThan(alpha);
 });
 
 test("light attraction is signed and doesn't change velocity at zero", () => {
-	const { s, shapes, light } = scene(2);
-	s.x[1] += 20;
-	s.radius[1] = 4;
-	light.update(s, shapes, 1);
+	const { s, shapes, light } = scene();
+	light.update(s, shapes, 1, 255, 325);
 	light.steer(s, 0, 16);
 	expect(s.vx[0]).toBe(0);
 	light.steer(s, 1, 16);
@@ -102,17 +93,16 @@ test("light attraction is signed and doesn't change velocity at zero", () => {
 
 test("a single light fades with distance and obstacles block its path", () => {
 	const { s, shapes, light, center } = scene();
-	s.radius[0] = 5;
 	const alpha = (d: number) => light.rgba[center + 4 * d + 3];
-	light.update(s, shapes, 1);
+	light.update(s, shapes, 1, 205, 325);
 	expect(alpha(1)).toBeGreaterThan(alpha(3));
 	expect(alpha(3)).toBeGreaterThan(alpha(6));
-	expect(alpha(6)).toBeGreaterThan(0);
+	expect(alpha(20)).toBeGreaterThan(0);
 	for (const type of ["triangle", "circle", "square"] as const) {
 		shapes.clear();
-		shapes.add(type, 235, 325, 18);
-		light.update(s, shapes, 1);
-		expect(alpha(6)).toBe(0);
+		shapes.add(type, 305, 325, 65);
+		light.update(s, shapes, 1, 205, 325);
+		expect(alpha(20)).toBe(0);
 		expect(alpha(1)).toBeGreaterThan(0);
 	}
 });
@@ -121,27 +111,27 @@ test("a gap admits distant light and the cast shadow follows the source", () => 
 	const { s, shapes, light } = scene();
 	s.resize(0);
 	const alpha = (x: number, y: number) => light.rgba[(64 * y + x) * 4 + 3];
-	light.update(s, shapes, 0, 1, 155, 325);
+	light.update(s, shapes, 1, 155, 325);
 	const open = alpha(52, 32);
 	expect(open).toBeGreaterThan(10);
 	shapes.add("circle", 320, 219, 79);
 	shapes.add("circle", 320, 431, 79);
-	light.update(s, shapes, 0, 1, 155, 325);
+	light.update(s, shapes, 1, 155, 325);
 	expect(alpha(52, 32)).toBeGreaterThan(open * 0.65);
 	const shadow = alpha(52, 12);
 	expect(shadow).toBeLessThan(open * 0.1);
-	light.update(s, shapes, 0, 1, 155, 475);
+	light.update(s, shapes, 1, 155, 475);
 	expect(alpha(52, 32)).toBeLessThan(open * 0.2);
 });
 
 test("unlit particles absorb the backlight without emitting it", () => {
 	const { s, shapes, light, center } = scene();
 	s.radius[0] = 0;
-	light.update(s, shapes, 0, 1, 105, 325);
+	light.update(s, shapes, 1, 105, 325);
 	const open = light.rgba[center + 4 * 10 + 3];
 	s.radius[0] = 12;
-	light.update(s, shapes, 0, 1, 105, 325);
+	light.update(s, shapes, 1, 105, 325);
 	expect(light.rgba[center + 4 * 10 + 3]).toBeLessThan(open);
-	light.update(s, shapes, 0, 0);
+	light.update(s, shapes, 0);
 	expect(light.rgba.some(Boolean)).toBe(false);
 });

@@ -46,10 +46,10 @@ test('zero drag and signed extremes reach the live and card physics unchanged', 
     }
 });
 
-test('a shared look renders its luminosity without changing particle placement', () => {
+test('a shared look renders its backlight', () => {
     const base = frame(7);
     physics.seed(7);
-    const lit = renderFrame(physics, { ...look, LUMINOSITY: 0.5 }, seeded(7));
+    const lit = renderFrame(physics, { ...look, BACKLIGHT: 0.5 }, seeded(7));
     expect(lit.some((v, i) => v > base[i] + 0.02)).toBe(true);
     expect(lit.every(Number.isFinite)).toBe(true);
 });

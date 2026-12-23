@@ -26,12 +26,12 @@ export class GpuLight {
 	private params: GPUBuffer;
 	private field: GPUTexture;
 	private passes: Kernel[] = [];
-	private emit: GPUComputePipeline;
+	private deposit: GPUComputePipeline;
 	private steer: GPUComputePipeline;
 	private composite: GPURenderPipeline;
 	private resources: Resources;
 	private drawGroup!: GPUBindGroup;
-	private emitGroup!: GPUBindGroup;
+	private depositGroup!: GPUBindGroup;
 	private steerGroup!: GPUBindGroup;
 	private particles?: GPUBuffer;
 	private target?: GPUTexture;
@@ -59,16 +59,16 @@ export class GpuLight {
 		});
 		const sceneModule = module(common + lighting);
 		const solver = module(transport);
-		this.emit = compute(sceneModule, "emit");
+		this.deposit = compute(sceneModule, "deposit");
 		this.steer = compute(sceneModule, "steer");
 		this.composite = device.createRenderPipeline({
 			layout: "auto",
 			vertex: { module: sceneModule, entryPoint: "full" },
 			fragment: { module: sceneModule, entryPoint: "composite", targets: [{ format }] },
 		});
-		this.bins = allocate(16 * pixels, B.STORAGE | B.COPY_DST);
+		this.bins = allocate(4 * pixels, B.STORAGE | B.COPY_DST);
 		this.params = allocate(32, B.UNIFORM | B.COPY_DST);
-		const scene = allocate(16 * pixels);
+		const scene = allocate(8 * pixels);
 		this.field = device.createTexture({
 			size: [N, N],
 			format: "rgba16float",
@@ -98,8 +98,8 @@ export class GpuLight {
 			previous = base;
 			base += count;
 		}
-		const rays = allocate(32 * base);
-		const incident = allocate(32 * 2 * pitch);
+		const rays = allocate(16 * base);
+		const incident = allocate(16 * 2 * pitch);
 		const merge = compute(solver, "up"),
 			transpose = compute(solver, "down");
 		for (const l of levels) this.passes.push(stage(merge, { 0: l.up, 1: rays, 3: scene }, l.count));
@@ -120,7 +120,7 @@ export class GpuLight {
 		const r = this.resources;
 		if (this.particles !== sorted) {
 			this.particles = sorted;
-			this.emitGroup = bind(this.device, this.emit, { 0: r[0], 1: r[1], 3: sorted, 4: this.bins });
+			this.depositGroup = bind(this.device, this.deposit, { 0: r[0], 3: sorted, 4: this.bins });
 			this.steerGroup = bind(this.device, this.steer, {
 				0: r[0],
 				1: r[1],
@@ -134,7 +134,7 @@ export class GpuLight {
 		this.device.queue.writeBuffer(
 			this.params,
 			0,
-			new Float32Array([x, y, settings.BACKLIGHT, settings.LUMINOSITY, attraction, dt]),
+			new Float32Array([x, y, settings.BACKLIGHT, attraction, dt]),
 		);
 		enc.clearBuffer(this.bins);
 		const pass = enc.beginComputePass();
@@ -143,7 +143,7 @@ export class GpuLight {
 			pass.setBindGroup(0, group);
 			pass.dispatchWorkgroups(count);
 		};
-		run(this.emit, this.emitGroup, groups(n));
+		run(this.deposit, this.depositGroup, groups(n));
 		for (const k of this.passes) run(k.pipeline, k.group, k.count);
 		if (attraction) run(this.steer, this.steerGroup, groups(n));
 		pass.end();

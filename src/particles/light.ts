@@ -11,7 +11,6 @@ const WARM = [10, 5.1, 2.25];
 export class LightField {
 	readonly size = SIZE;
 	private readonly rays = new Radiance(SIZE);
-	private readonly channels = Array.from({ length: 3 }, () => new Float32Array(CELLS));
 	private readonly density = new Float32Array(CELLS);
 	private readonly energy = new Float32Array(CELLS);
 	readonly rgba = new Uint8ClampedArray(CELLS * 4);
@@ -40,8 +39,7 @@ export class LightField {
 	update(
 		s: ParticleStore,
 		shapes: ShapeField,
-		luminosity: number,
-		backlight = 0,
+		backlight: number,
 		lampX = shapes.width * 0.34,
 		lampY = shapes.height * 0.48,
 	) {
@@ -49,7 +47,6 @@ export class LightField {
 		this.obstacles(shapes);
 		const { transmission: t, source } = this.rays;
 		this.density.fill(0);
-		for (const channel of this.channels) channel.fill(0);
 		for (let i = 0; i < s.count; i++) {
 			if (!s.radius[i] || (shapes.count && shapes.hitTest(s.x[i], s.y[i]))) continue;
 			const x = Math.max(0, Math.min(SIZE - 1.001, s.x[i] / cell - 0.5));
@@ -68,41 +65,19 @@ export class LightField {
 			this.density[p + 1] += b * area;
 			this.density[p + SIZE] += c * area;
 			this.density[p + SIZE + 1] += d * area;
-			const power = (luminosity * area * 0.012) / STEP;
-			const rgb = s.palette[s.color[i]];
-			for (let k = 0; k < 3; k++) {
-				const out = this.channels[k];
-				const value = power * rgb[k] ** 2.2;
-				out[p] += a * value;
-				out[p + 1] += b * value;
-				out[p + SIZE] += c * value;
-				out[p + SIZE + 1] += d * value;
-			}
 		}
 		for (let p = 0; p < CELLS; p++) {
-			if (backlight) {
-				const dx = (p % SIZE) + 0.5 - lampX / cell,
-					dy = Math.floor(p / SIZE) + 0.5 - lampY / cell;
-				const value = (backlight * STEP * Math.exp(-0.72 * (dx * dx + dy * dy)) * t[p]) / TRANSMISSION;
-				for (let k = 0; k < 3; k++) this.channels[k][p] += value * WARM[k];
-			}
+			const dx = (p % SIZE) + 0.5 - lampX / cell,
+				dy = Math.floor(p / SIZE) + 0.5 - lampY / cell;
+			source[p] = (backlight * STEP * Math.exp(-0.72 * (dx * dx + dy * dy)) * t[p]) / TRANSMISSION;
 			t[p] *= Math.exp((-2.8 * this.density[p] * STEP) / (cell * cell));
 		}
-		for (const channel of this.channels) {
-			if (!luminosity && channel !== this.channels[0]) {
-				const ratio = WARM[this.channels.indexOf(channel)] / WARM[0];
-				for (let p = 0; p < CELLS; p++) channel[p] = this.channels[0][p] * ratio;
-				continue;
-			}
-			source.set(channel);
-			const incoming = this.rays.solve();
-			for (let p = 0; p < CELLS; p++) channel[p] = incoming[p] * t[p] + source[p] * 3;
-		}
-		const [red, green, blue] = this.channels;
+		const incoming = this.rays.solve();
 		for (let p = 0; p < CELLS; p++) {
-			const r = red[p],
-				g = green[p],
-				b = blue[p];
+			const intensity = incoming[p] * t[p] + source[p] * 3;
+			const r = intensity * WARM[0],
+				g = intensity * WARM[1],
+				b = intensity * WARM[2];
 			this.energy[p] = 0.2126 * r + 0.7152 * g + 0.0722 * b;
 			const cr = r / (r + 1.7),
 				cg = g / (g + 1.7),
@@ -119,8 +94,6 @@ export class LightField {
 	steer(s: ParticleStore, attraction: number, ms: number) {
 		const e = this.energy;
 		const gain = attraction * Math.min(ms * 0.06, 2) * 0.25;
-		// Sample at the same sub-cell coordinates used for emission so a
-		// particle's own light doesn't tug it toward the nearest grid centre.
 		for (let i = 0; i < s.count; i++) {
 			const x = Math.max(0, Math.min(SIZE - 1.001, s.x[i] / this.cell - 0.5));
 			const y = Math.max(0, Math.min(SIZE - 1.001, s.y[i] / this.cell - 0.5));

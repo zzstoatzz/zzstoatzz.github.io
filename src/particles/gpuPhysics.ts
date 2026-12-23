@@ -443,7 +443,7 @@ export class GpuPhysics {
 		});
 		d.queue.writeBuffer(this.runi, 0, r);
 
-		if (settings.LUMINOSITY || settings.BACKLIGHT) {
+		if (settings.BACKLIGHT) {
 			this.light ??= new GpuLight(d, this.format, this.uni, this.runi, this.shapes);
 			this.light.solve(enc, this.b, this.a, this.n, settings, deltaMs, x, y);
 		} else if (this.light) {

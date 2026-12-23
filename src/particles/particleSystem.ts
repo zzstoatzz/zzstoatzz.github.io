@@ -569,7 +569,7 @@ export class ParticleSystem {
 
 		const lampX = this.lampX * this.canvas.width;
 		const lampY = this.lampY * this.canvas.height;
-		const softwareLight = this.readyForSoftwareLight && !this.gpu && !!(this.settings.LUMINOSITY || this.settings.BACKLIGHT);
+		const softwareLight = this.readyForSoftwareLight && !this.gpu && !!this.settings.BACKLIGHT;
 		if (softwareLight && !this.light) {
 			this.light = new LightLayer();
 			this.canvas.style.zIndex = "0";
@@ -601,7 +601,7 @@ export class ParticleSystem {
 			const conn = this.connections;
 			if (!this.webglRenderer || this.light) this.canvasRenderer.clear(this.canvas.width, this.canvas.height);
 			if (this.light) {
-				this.light.update(this.store, this.shapeField, this.settings.LUMINOSITY, this.settings.BACKLIGHT, lampX, lampY);
+				this.light.update(this.store, this.shapeField, this.settings.BACKLIGHT, lampX, lampY);
 				this.light.draw(this.ctx);
 			}
 			if (this.webglRenderer) {
