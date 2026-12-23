@@ -18,7 +18,7 @@ export function presetLook(uri: string) {
 export function cardUrl(link: string) {
 	const url = new URL(link);
 	url.pathname = `${url.pathname.replace(/\/$/, "")}/card.png`;
-	url.searchParams.set("v", "4");
+	url.searchParams.set("v", "5");
 	return url.href;
 }
 
